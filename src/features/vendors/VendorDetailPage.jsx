@@ -7,6 +7,7 @@ import {
   Calendar,
   FolderKanban,
   Clock,
+  PhoneCall,
 } from 'lucide-react';
 import ResponsiveLayout from '../../components/layout/ResponsiveLayout';
 import { Avatar, StatusBadge } from '../../components/data-display';
@@ -15,6 +16,7 @@ import { TableSkeletonRows } from '../../components/feedback';
 import { BackButton } from '../../components/ui/buttons';
 import { getVendor, getVendorAudit, AuthenticationError } from './services/vendorService';
 import { listProjects } from '../projects/projectService';
+import { listTelecallers } from '../telecallers/services/telecallerService';
 import '../users/users.css';
 
 function formatDateTime(value) {
@@ -40,6 +42,7 @@ export default function VendorDetailPage() {
   const navigate = useNavigate();
   const [vendor, setVendor] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [assignedTelecallers, setAssignedTelecallers] = useState([]);
   const [projectNameMap, setProjectNameMap] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -60,8 +63,9 @@ export default function VendorDetailPage() {
           return [];
         }),
         listProjects().catch(() => []),
+        listTelecallers({ vendorId, page: 1, pageSize: 50 }).catch(() => ({ telecallers: [] })),
       ])
-        .then(([vendorData, logs, projects]) => {
+        .then(([vendorData, logs, projects, telecallerRes]) => {
           if (cancelled) return;
           const pMap = {};
           (projects || []).forEach((p) => {
@@ -70,6 +74,7 @@ export default function VendorDetailPage() {
           });
           setProjectNameMap(pMap);
           setVendor(vendorData);
+          setAssignedTelecallers(Array.isArray(telecallerRes?.telecallers) ? telecallerRes.telecallers : []);
           setAuditLogs(
             Array.isArray(logs) && logs.length > 0 ? logs : vendorData.activityHistory ?? []
           );
@@ -146,8 +151,12 @@ export default function VendorDetailPage() {
                 <Store size={16} /> Vendor Details
               </h3>
               <dl className="user-audit-details">
-                <div><dt>Vendor ID</dt><dd>{vendor.id}</dd></div>
+                <div><dt>Vendor ID</dt><dd>{vendor.vendorId || vendor.id}</dd></div>
                 <div><dt>Phone</dt><dd>{vendor.phoneNumber || 'Not provided'}</dd></div>
+                <div><dt>State</dt><dd>{vendor.state || 'Not provided'}</dd></div>
+                <div><dt>City</dt><dd>{vendor.city || 'Not provided'}</dd></div>
+                <div><dt>Pincode</dt><dd>{vendor.pincode || 'Not provided'}</dd></div>
+                <div><dt>Verification Date</dt><dd>{vendor.verificationDate ? formatDateTime(vendor.verificationDate) : 'Not recorded'}</dd></div>
                 <div>
                   <dt>Created</dt>
                   <dd style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
@@ -191,6 +200,34 @@ export default function VendorDetailPage() {
               </ul>
             ) : (
               <p className="user-audit-empty">No project assignments are recorded.</p>
+            )}
+          </section>
+
+          <section className="users-card" style={{ padding: '18px 20px' }}>
+            <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
+              <PhoneCall size={16} /> Assigned Telecallers ({assignedTelecallers.length})
+            </h3>
+            {assignedTelecallers.length ? (
+              <ul className="user-audit-project-list">
+                {assignedTelecallers.map((tc) => (
+                  <li key={tc.id}>
+                    <button
+                      type="button"
+                      className="project-link-inline"
+                      onClick={() => navigate(`/telecallers/${encodeURIComponent(tc.id)}`)}
+                      title={`View ${tc.fullName}`}
+                      style={{ textTransform: 'capitalize' }}
+                    >
+                      <strong>{tc.fullName}</strong>
+                    </button>
+                    <span>
+                      {tc.telecallerId} · {tc.mobileNumber} · {tc.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="user-audit-empty">No telecallers are assigned to this vendor.</p>
             )}
           </section>
 

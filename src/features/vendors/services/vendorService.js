@@ -123,6 +123,7 @@ function mapVendor(value) {
   const lastLoginAt = optionalString(record.lastLoginAt, 'a last login date');
   const lastLoginIp = optionalString(record.lastLoginIp, 'a last login IP address');
   const lastLoginDevice = optionalString(record.lastLoginDevice, 'a last login device');
+  const id = asString(record.id ?? record._id, 'a vendor identifier');
   const rawStatus = record.status ?? record.accountStatus;
   const statusValue =
     rawStatus === undefined && typeof record.isActive === 'boolean'
@@ -130,16 +131,26 @@ function mapVendor(value) {
         ? 'active'
         : 'inactive'
       : rawStatus;
-  const status = String(statusValue).toLowerCase();
-  if (status !== 'active' && status !== 'inactive') {
-    throw new Error('The server returned an unsupported vendor status.');
-  }
+  const statusLower = String(statusValue).toLowerCase();
+  const status = statusLower === 'active' ? 'active' : 'inactive';
+  const vendorStatus =
+    statusLower === 'pending'
+      ? 'Pending'
+      : statusLower === 'active'
+        ? 'Active'
+        : 'Inactive';
   const phoneNumber = record.phoneNumber ?? record.phone ?? '';
   return {
-    id: asString(record.id ?? record._id, 'a vendor identifier'),
+    id,
+    vendorId: optionalString(record.vendorId, 'a vendor code') ?? id,
     fullName: asString(record.fullName ?? record.name, 'a vendor name'),
     email: asString(record.email, 'a vendor email address'),
     phoneNumber: String(phoneNumber),
+    state: optionalString(record.state, 'a state') ?? '',
+    city: optionalString(record.city, 'a city') ?? '',
+    pincode: optionalString(record.pincode, 'a pincode') ?? '',
+    vendorStatus,
+    verificationDate: optionalString(record.verificationDate, 'a verification date') ?? '',
     assignedProjects: assignedProjects(record.assignedProjects ?? record.projectIds ?? record.projects),
     status,
     createdAt: asString(record.createdAt ?? record.created_at, 'a creation date'),
@@ -258,6 +269,10 @@ export async function createVendor(input) {
       email: input.email,
       ...(input.phoneNumber ? { phoneNumber: input.phoneNumber } : {}),
       password: input.password,
+      state: input.state,
+      ...(input.city ? { city: input.city } : {}),
+      ...(input.pincode ? { pincode: input.pincode } : {}),
+      ...(input.verificationDate ? { verificationDate: input.verificationDate } : {}),
       projectIds: input.assignedProjects,
       isActive: true,
     }),
@@ -273,6 +288,10 @@ export async function updateVendor(id, input) {
       name: input.fullName,
       email: input.email,
       ...(input.phoneNumber !== undefined ? { phoneNumber: input.phoneNumber } : {}),
+      ...(input.state !== undefined ? { state: input.state } : {}),
+      ...(input.city !== undefined ? { city: input.city } : {}),
+      ...(input.pincode !== undefined ? { pincode: input.pincode } : {}),
+      ...(input.verificationDate !== undefined ? { verificationDate: input.verificationDate } : {}),
       projectIds: input.assignedProjects,
     }),
   });

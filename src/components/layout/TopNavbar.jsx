@@ -8,6 +8,7 @@ const SECTION_MAP = {
     '/dashboard': 'Dashboard',
     '/users': 'User Management',
     '/vendors': 'Vendor Management',
+    '/telecallers': 'Telecaller Management',
     '/project-management': 'Project Management',
     '/projects': 'Project Management',
     '/roles-permissions': 'Roles & Permissions',

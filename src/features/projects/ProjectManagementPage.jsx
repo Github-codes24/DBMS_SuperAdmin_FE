@@ -675,6 +675,11 @@ function ProjectManagementPage() {
                   <div className="pm-detail__header-info">
                     <div className="pm-detail__header-top">
                       <h2 className="pm-detail__title">{detailProject.name}</h2>
+                      {detailProject.projectId && (
+                        <span className="user-id-chip" style={{ fontSize: '0.78rem' }}>
+                          {detailProject.projectId}
+                        </span>
+                      )}
                     </div>
                     {detailProject.description && (<p className="pm-detail__description">
                         {detailProject.description}
@@ -823,8 +828,13 @@ function ProjectManagementPage() {
                     }}>
                         <div className="pm-project-card__accent"/>
                         <div className="pm-project-card__body">
-                          <div className="pm-project-card__header">
+                          <div className="pm-project-card__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                             <ProjectLogo name={project.name} size="sm"/>
+                            {project.projectId && (
+                              <span className="user-id-chip" style={{ fontSize: '0.72rem' }}>
+                                {project.projectId}
+                              </span>
+                            )}
                           </div>
                           <h3 className="pm-project-card__name">
                             {project.name}

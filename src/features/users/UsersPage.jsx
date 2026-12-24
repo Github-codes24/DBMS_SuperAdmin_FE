@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Users as UsersIcon, Plus, Eye, EyeOff, Pencil, KeyRound, Trash2, MoreHorizontal } from 'lucide-react';
+import { Users as UsersIcon, Plus, Eye, EyeOff, Pencil, KeyRound, Trash2, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { hasModulePermission } from '../../constants/platformModules';
 import ResponsiveLayout from '../../components/layout/ResponsiveLayout';
 import { useToast, useConfirm } from '../../context';
@@ -49,7 +49,7 @@ function fromApiUser(user, projectOptions) {
     });
     return {
         id: user.id,
-        userId: user.id,
+        userId: user.userId || user.id,
         name: user.fullName,
         email: user.email,
         phone: user.phoneNumber,
@@ -668,6 +668,21 @@ function UserManagementPage() {
               ariaLabel="Filter by status"
             />
           </div>
+          <SecondaryButton
+            type="button"
+            size="sm"
+            icon={<RotateCcw size={14} />}
+            disabled={!search && roleFilter === 'All' && statusFilter === 'All'}
+            onClick={() => {
+              setIsLoading(true);
+              setSearch('');
+              setRoleFilter('All');
+              setStatusFilter('All');
+              setPage(1);
+            }}
+          >
+            Reset Filters
+          </SecondaryButton>
         </div>
       </section>
 
@@ -685,7 +700,7 @@ function UserManagementPage() {
                 element.indeterminate = !allPageUsersSelected && pageUsers.some((user) => selectedUsers.has(user.id));
         }} disabled={isLoading || isBulkUpdating || isAssigningProjects || pageUsers.length === 0} onChange={(event) => togglePageSelection(event.target.checked)}/>
               </th>
-              <th scope="col">SR. NO.</th>
+              <th scope="col">USER ID</th>
               <th scope="col">USER</th>
               <th scope="col">EMAIL ADDRESS</th>
               <th scope="col">ROLE</th>
@@ -706,11 +721,11 @@ function UserManagementPage() {
                             Create user
                           </button>} size="sm"/>)}
                   </td>
-                </tr>) : (pageUsers.map((user, index) => (<tr key={user.id}>
+                </tr>) : (pageUsers.map((user) => (<tr key={user.id}>
                     <td className="user-selection-cell">
                       <input type="checkbox" aria-label={`Select ${user.name}`} checked={selectedUsers.has(user.id)} disabled={isBulkUpdating || isAssigningProjects} onChange={(event) => toggleUserSelection(user, event.target.checked)}/>
                     </td>
-                    <td><span className="user-id-chip">{(page - 1) * PAGE_SIZE + index + 1}</span></td>
+                    <td><span className="user-id-chip">{user.userId}</span></td>
                     <td><button type="button" className="user-cell user-cell-link" title={`View ${user.name}`} onClick={() => void openView(user)}>
                       <Avatar name={user.name} size="sm"/>
                       <span className="user-identity"><strong>{user.name}</strong><span>Platform account</span></span>

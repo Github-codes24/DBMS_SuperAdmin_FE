@@ -1,4 +1,4 @@
-import { BarChart3, BriefcaseBusiness, ShieldCheck, Users, Store, LayoutDashboard, Settings } from 'lucide-react';
+import { BarChart3, BriefcaseBusiness, ShieldCheck, Users, Store, PhoneCall, LayoutDashboard, Settings } from 'lucide-react';
 
 export const DEFAULT_NAVIGATION_ITEMS = [
   {
@@ -18,6 +18,12 @@ export const DEFAULT_NAVIGATION_ITEMS = [
     moduleKey: 'vendors',
     icon: Store,
     href: '/vendors',
+  },
+  {
+    label: 'Telecaller Management',
+    moduleKey: 'telecallers',
+    icon: PhoneCall,
+    href: '/telecallers',
   },
   {
     label: 'Project Management',

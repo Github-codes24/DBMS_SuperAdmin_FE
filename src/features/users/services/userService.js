@@ -157,8 +157,10 @@ function mapUser(value) {
     if (typeof phoneNumber !== 'string' && typeof phoneNumber !== 'number') {
         throw new Error('The server returned an invalid phone number.');
     }
+    const id = asString(record.id ?? record._id, 'a user identifier');
     return {
-        id: asString(record.id ?? record._id, 'a user identifier'),
+        id,
+        userId: optionalString(record.userId, 'a user code') ?? id,
         fullName: asString(record.fullName ?? record.name, 'a user name'),
         email: asString(record.email, 'a user email address'),
         phoneNumber: String(phoneNumber),

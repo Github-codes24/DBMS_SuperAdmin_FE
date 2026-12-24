@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Store, Plus, Eye, EyeOff, Pencil, KeyRound, Trash2, MoreHorizontal } from 'lucide-react';
+import { Store, Plus, Eye, EyeOff, Pencil, KeyRound, Trash2, MoreHorizontal, RotateCcw } from 'lucide-react';
 import ResponsiveLayout from '../../components/layout/ResponsiveLayout';
 import { hasModulePermission } from '../../constants/platformModules';
 import { useToast, useConfirm } from '../../context';
@@ -13,6 +13,7 @@ import { ProjectChipsCell } from '../../components/data-display/ProjectChipsCell
 import { TableSkeletonRows, EmptyState, NoSearchResults } from '../../components/feedback';
 import { PrimaryButton, SecondaryButton } from '../../components/ui/buttons';
 import { SearchableSelect } from '../../components/ui/forms/SearchableSelect';
+import { INDIAN_STATES, INDIAN_STATES_CITIES } from '../../constants/indianStatesCities';
 import '../users/users.css';
 import {
   createVendor,
@@ -27,7 +28,22 @@ import {
 import { listProjects } from '../projects/projectService';
 
 const PAGE_SIZE = 10;
-const emptyForm = { name: '', email: '', phoneNumber: '', password: '', projects: [] };
+function getNowLocalInput() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const emptyForm = {
+  name: '',
+  email: '',
+  phoneNumber: '',
+  password: '',
+  state: '',
+  city: '',
+  pincode: '',
+  verificationDate: getNowLocalInput(),
+  projects: [],
+};
 
 function toProperName(val) {
   return String(val || '')
@@ -52,10 +68,15 @@ function fromApiVendor(vendor, projectOptions) {
   });
   return {
     id: vendor.id,
-    vendorId: vendor.id,
+    vendorId: vendor.vendorId || vendor.id,
     name: vendor.fullName,
     email: vendor.email,
     phone: vendor.phoneNumber,
+    state: vendor.state || '',
+    city: vendor.city || '',
+    pincode: vendor.pincode || '',
+    vendorStatus: vendor.vendorStatus || (vendor.status === 'active' ? 'Active' : 'Inactive'),
+    verificationDate: vendor.verificationDate || '',
     projects: projectItems.map((project) => project.name),
     projectItems,
     status: vendor.status === 'active' ? 'Active' : 'Inactive',
@@ -113,6 +134,7 @@ function VendorsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [formError, setFormError] = useState('');
   const [passwordResetVendor, setPasswordResetVendor] = useState(null);
   const [newPassword, setNewPassword] = useState('');
@@ -338,7 +360,8 @@ function VendorsPage() {
 
   function openCreate() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, verificationDate: getNowLocalInput() });
+    setShowCreatePassword(false);
     setFormError('');
     setIsFormOpen(true);
   }
@@ -350,8 +373,13 @@ function VendorsPage() {
       email: vendor.email,
       phoneNumber: vendor.phone || '',
       password: '',
+      state: vendor.state || '',
+      city: vendor.city || '',
+      pincode: vendor.pincode || '',
+      verificationDate: vendor.verificationDate || getNowLocalInput(),
       projects: (vendor.projectItems || []).map((p) => p.id),
     });
+    setShowCreatePassword(false);
     setFormError('');
     setIsFormOpen(true);
   }
@@ -361,13 +389,16 @@ function VendorsPage() {
     const trimmedName = toProperName(form.name);
     const trimmedEmail = form.email.trim();
     const trimmedPhone = form.phoneNumber.trim();
+    const trimmedState = form.state.trim();
+    const trimmedCity = form.city.trim();
+    const trimmedPincode = form.pincode.trim();
 
     if (trimmedName.length < 2 || trimmedName.length > 100) {
-      setFormError('Full name must be between 2 and 100 characters.');
+      setFormError('Vendor name must be between 2 and 100 characters.');
       return;
     }
     if (!/^[a-zA-Z\u00C0-\u024F\s.'-]+$/.test(trimmedName) || !/[a-zA-Z\u00C0-\u024F]/.test(trimmedName)) {
-      setFormError('Full name can only contain letters, spaces, dots, apostrophes, and hyphens.');
+      setFormError('Vendor name can only contain letters, spaces, dots, apostrophes, and hyphens.');
       return;
     }
     if (trimmedEmail.length > 254 || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail)) {
@@ -377,9 +408,17 @@ function VendorsPage() {
     if (trimmedPhone) {
       const digitsOnly = trimmedPhone.replace(/\D/g, '');
       if (!/^\+?[\d\s()-]+$/.test(trimmedPhone) || digitsOnly.length < 10 || digitsOnly.length > 15) {
-        setFormError('Enter a valid phone number with 10 to 15 digits (e.g. +91 9876543210).');
+        setFormError('Enter a valid contact number with 10 to 15 digits (e.g. +91 9876543210).');
         return;
       }
+    }
+    if (!trimmedState) {
+      setFormError('Please select a State.');
+      return;
+    }
+    if (trimmedPincode && !/^\d{6}$/.test(trimmedPincode)) {
+      setFormError('Pincode must be a valid 6-digit number.');
+      return;
     }
     if (!editingId) {
       if (form.password.length < 8 || form.password.length > 128) {
@@ -400,6 +439,10 @@ function VendorsPage() {
         fullName: trimmedName,
         email: trimmedEmail,
         phoneNumber: trimmedPhone,
+        state: trimmedState,
+        city: trimmedCity,
+        pincode: trimmedPincode,
+        verificationDate: form.verificationDate || '',
         assignedProjects,
       };
       if (editingId) {
@@ -590,6 +633,21 @@ function VendorsPage() {
                 ariaLabel="Filter by status"
               />
             </div>
+            <SecondaryButton
+              type="button"
+              size="sm"
+              icon={<RotateCcw size={14} />}
+              disabled={!search && projectFilter === 'All' && statusFilter === 'All'}
+              onClick={() => {
+                setIsLoading(true);
+                setSearch('');
+                setProjectFilter('All');
+                setStatusFilter('All');
+                setPage(1);
+              }}
+            >
+              Reset Filters
+            </SecondaryButton>
           </div>
         </section>
 
@@ -620,7 +678,7 @@ function VendorsPage() {
                       onChange={(event) => togglePageSelection(event.target.checked)}
                     />
                   </th>
-                  <th scope="col">SR. NO.</th>
+                  <th scope="col">VENDOR ID</th>
                   <th scope="col">VENDOR</th>
                   <th scope="col">EMAIL ADDRESS</th>
                   <th scope="col">PHONE</th>
@@ -662,7 +720,7 @@ function VendorsPage() {
                     </td>
                   </tr>
                 ) : (
-                  pageVendors.map((vendor, index) => (
+                  pageVendors.map((vendor) => (
                     <tr key={vendor.id}>
                       <td className="user-selection-cell">
                         <input
@@ -673,7 +731,7 @@ function VendorsPage() {
                           onChange={(event) => toggleVendorSelection(vendor, event.target.checked)}
                         />
                       </td>
-                      <td><span className="user-id-chip">{(page - 1) * PAGE_SIZE + index + 1}</span></td>
+                      <td><span className="user-id-chip">{vendor.vendorId}</span></td>
                       <td>
                         <button
                           type="button"
@@ -912,58 +970,130 @@ function VendorsPage() {
         <Modal
           isOpen={isFormOpen}
           onClose={() => !isSaving && setIsFormOpen(false)}
-          kicker="VENDOR ACCESS"
-          title={editingId ? 'Edit vendor details' : 'Create vendor account'}
-          size="md"
+          kicker="PRIMARY DETAILS"
+          title={editingId ? 'Edit vendor record' : 'Add new vendor record'}
+          size="lg"
         >
           <form className="user-form" onSubmit={saveVendor} noValidate>
             <p className="form-demo-hint">Changes are saved to the platform vendor directory.</p>
             {formError && <div className="inline-alert inline-alert--error" role="alert">{formError}</div>}
             <label className="field">
-              <span>Full name <span className="required-mark">*</span></span>
+              <span>Vendor Name <span className="required-mark">*</span></span>
               <input
                 autoComplete="name"
                 maxLength={100}
+                placeholder="e.g. Zenith Traders Pvt Ltd"
                 value={form.name}
                 onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
               />
             </label>
-            <label className="field">
-              <span>Email address <span className="required-mark">*</span></span>
-              <input
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                value={form.email}
-                onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-              />
-            </label>
-            <label className="field">
-              <span>Phone number</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={20}
-                placeholder="e.g. +91 9876543210"
-                value={form.phoneNumber}
-                onChange={(event) => setForm((current) => ({ ...current, phoneNumber: event.target.value }))}
-              />
-            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <label className="field">
+                <span>Email Address <span className="required-mark">*</span></span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  placeholder="e.g. vendor@example.com"
+                  value={form.email}
+                  onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                />
+              </label>
+              <label className="field">
+                <span>Contact No.</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={20}
+                  placeholder="e.g. 9876543210"
+                  value={form.phoneNumber}
+                  onChange={(event) => setForm((current) => ({ ...current, phoneNumber: event.target.value }))}
+                />
+              </label>
+            </div>
             {!editingId && (
               <label className="field">
                 <span>Password <span className="required-mark">*</span></span>
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  value={form.password}
-                  onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-                  required
-                />
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    type={showCreatePassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    placeholder="Enter vendor login password"
+                    value={form.password}
+                    onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+                    style={{ width: '100%', paddingRight: '38px' }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCreatePassword((prev) => !prev)}
+                    aria-label={showCreatePassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      background: 'none',
+                      border: 0,
+                      padding: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      color: '#64748b',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {showCreatePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </label>
             )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <div className="field">
+                <span>State <span className="required-mark">*</span></span>
+                <SearchableSelect
+                  options={INDIAN_STATES.map((st) => ({ value: st, label: st }))}
+                  value={form.state}
+                  onChange={(val) => setForm((current) => ({ ...current, state: val || '', city: '' }))}
+                  placeholder="-- Select State --"
+                  searchPlaceholder="Search state..."
+                  ariaLabel="Select state"
+                />
+              </div>
+              <div className="field">
+                <span>City</span>
+                <SearchableSelect
+                  options={(INDIAN_STATES_CITIES[form.state] || []).map((c) => ({ value: c, label: c }))}
+                  value={form.city}
+                  onChange={(val) => setForm((current) => ({ ...current, city: val || '' }))}
+                  disabled={!form.state}
+                  placeholder={form.state ? '-- Select City --' : 'Select state first'}
+                  searchPlaceholder="Search city..."
+                  ariaLabel="Select city"
+                />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <label className="field">
+                <span>Pincode</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="e.g. 110001"
+                  value={form.pincode}
+                  onChange={(event) => setForm((current) => ({ ...current, pincode: event.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                />
+              </label>
+              <label className="field">
+                <span>Verification Date</span>
+                <input
+                  type="datetime-local"
+                  value={form.verificationDate}
+                  onChange={(event) => setForm((current) => ({ ...current, verificationDate: event.target.value }))}
+                />
+              </label>
+            </div>
             <div className="field assigned-projects-field">
               <span>Assigned projects</span>
               <SearchableSelect

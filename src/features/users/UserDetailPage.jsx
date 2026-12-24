@@ -172,7 +172,7 @@ function UserDetailPage() {
                 <UserIcon size={16} /> Account Details
               </h3>
               <dl className="user-audit-details">
-                <div><dt>User ID</dt><dd>{user.id}</dd></div>
+                <div><dt>User ID</dt><dd>{user.userId || user.id}</dd></div>
                 <div>
                   <dt>Role</dt>
                   <dd>
