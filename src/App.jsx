@@ -11,6 +11,8 @@ import RolesPermissionsPage from "./features/roles/RolesPermissionsPage";
 import RoleDetailPage from "./features/roles/RoleDetailPage";
 import UsersPage from "./features/users/UsersPage";
 import UserDetailPage from "./features/users/UserDetailPage";
+import VendorsPage from "./features/vendors/VendorsPage";
+import VendorDetailPage from "./features/vendors/VendorDetailPage";
 import DashboardPage from "./features/dashboard/DashboardPage";
 import SettingsPage from "./features/settings/SettingsPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
@@ -27,6 +29,8 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/users" element={<ProtectedRoute moduleKey="users"><UsersPage /></ProtectedRoute>} />
               <Route path="/users/:userId" element={<ProtectedRoute moduleKey="users"><UserDetailPage /></ProtectedRoute>} />
+              <Route path="/vendors" element={<ProtectedRoute moduleKey="vendors"><VendorsPage /></ProtectedRoute>} />
+              <Route path="/vendors/:vendorId" element={<ProtectedRoute moduleKey="vendors"><VendorDetailPage /></ProtectedRoute>} />
               <Route path="/project-management" element={<ProtectedRoute moduleKey="projects"><ProjectManagementPage /></ProtectedRoute>} />
               <Route path="/projects" element={<ProtectedRoute moduleKey="projects"><ProjectManagementPage /></ProtectedRoute>} />
               <Route path="/roles-permissions" element={<ProtectedRoute moduleKey="roles"><RolesPermissionsPage /></ProtectedRoute>} />

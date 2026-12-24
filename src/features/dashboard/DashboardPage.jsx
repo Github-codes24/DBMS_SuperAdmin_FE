@@ -149,11 +149,11 @@ function DashboardPage() {
       subtitle: "Live from database",
     },
     {
-      label: "Active Projects",
-      value: isLoading ? "..." : (projectStats?.activeProjects ?? 0),
+      label: "Total Vendors",
+      value: isLoading ? "..." : (projectStats?.totalVendors ?? 0),
       icon: CheckCircle2,
       tone: "green",
-      subtitle: "Currently operational",
+      subtitle: "Registered vendor accounts",
     },
     {
       label: "Total Users",
@@ -213,16 +213,15 @@ function DashboardPage() {
                 <tr>
                   <th>Project</th>
                   <th>Panels</th>
-                  <th>Status</th>
-                  <th>Start Date</th>
+                  <th>Vendors</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
-                  <TableSkeletonRows rows={3} columns={4} />
+                  <TableSkeletonRows rows={3} columns={3} />
                 ) : recentProjects.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ padding: "1.25rem", border: "none" }}>
+                    <td colSpan={3} style={{ padding: "1.25rem", border: "none" }}>
                       <EmptyState
                         title="No projects yet"
                         description="Create your first project in Project Management."
@@ -235,13 +234,7 @@ function DashboardPage() {
                     <tr key={project.id}>
                       <td style={{ fontWeight: 600 }}>{project.name}</td>
                       <td>{project.panelLinks?.length || 0}</td>
-                      <td>
-                        <StatusBadge
-                          status={String(project.status || "active").toLowerCase()}
-                          label={project.status || "Active"}
-                        />
-                      </td>
-                      <td>{formatDate(project.startDate || project.createdAt)}</td>
+                      <td>{(project.assignedVendors || []).length}</td>
                     </tr>
                   ))
                 )}

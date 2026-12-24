@@ -9,16 +9,19 @@ import { Modal, ImagePreview } from "../../components/overlays";
 import { StatisticsCard, StatusBadge, DataDetailView } from "../../components/data-display";
 import { CardSkeleton, EmptyState, NoSearchResults } from "../../components/feedback";
 import { PrimaryButton, SecondaryButton, DangerButton, BackButton } from "../../components/ui/buttons";
+import { SearchableSelect } from "../../components/ui/forms/SearchableSelect";
 import { AlertMessage } from "../../components/notifications";
 import { DEFAULT_PROJECT_THEME, initialProjectAdmins, projectStatuses, } from "./projectData";
 import "./projectManagement.css";
 import { getFromStorage, saveToStorage } from "../../utils/storage";
 import { createProject, createProjectAdmin, deleteProject as deleteProjectRequest, deleteProjectAdmin, getProject, getProjectStats, listProjectAdmins, listProjects, ProjectAuthenticationError, updateProject, updateProjectAdmin, } from "./projectService";
+import { listVendors } from "../vendors/services/vendorService";
 const PROJECT_ADMINS_STORAGE_KEY = "platform-admin.project-admins";
 const emptyProjectForm = {
     name: "",
     description: "",
     panelLinks: [],
+    vendorIds: [],
 };
 const emptyAdminForm = {
     name: "",
@@ -38,6 +41,15 @@ function formatDate(value) {
         year: "numeric",
     }).format(new Date(`${value}T12:00:00`));
 }
+function toProperName(val) {
+    return String(val || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+}
+
 function initials(name) {
     return name
         .trim()
@@ -142,6 +154,7 @@ function ProjectManagementPage() {
     const canDeleteProject = hasModulePermission(authUser, "projects", "delete");
     // ── data ──
     const [projects, setProjects] = useState([]);
+    const [vendorsList, setVendorsList] = useState([]);
     const [admins, setAdmins] = useState([]);
     const [isLoadingProjects, setIsLoadingProjects] = useState(true);
     const [projectLoadError, setProjectLoadError] = useState("");
@@ -152,6 +165,7 @@ function ProjectManagementPage() {
     const [projectModalOpen, setProjectModalOpen] = useState(false);
     const [adminModalOpen, setAdminModalOpen] = useState(false);
     const [viewAdmin, setViewAdmin] = useState(null);
+    const [deleteBlockedInfo, setDeleteBlockedInfo] = useState(null);
     const [previewImage, setPreviewImage] = useState(null);
     // ── form ──
     const [editingProjectId, setEditingProjectId] = useState(null);
@@ -239,10 +253,14 @@ function ProjectManagementPage() {
             listProjects(undefined, ctrl.signal),
             getProjectStats(ctrl.signal),
             listProjectAdmins(ctrl.signal),
+            listVendors({ page: 1, pageSize: 100 }, ctrl.signal),
         ])
-            .then(([projRes, statsRes, adminRes]) => {
+            .then(([projRes, statsRes, adminRes, vendorRes]) => {
             if (ctrl.signal.aborted)
                 return;
+            if (vendorRes.status === "fulfilled") {
+                setVendorsList(vendorRes.value?.vendors || []);
+            }
             if (projRes.status === "fulfilled") {
                 setProjects(projRes.value);
                 setProjectLoadError("");
@@ -309,7 +327,7 @@ function ProjectManagementPage() {
     const counts = {
         total: stats?.totalProjects ?? projects.length,
         panels: stats?.totalPanels ?? projects.reduce((sum, p) => sum + (p.panelLinks?.length || 0), 0),
-        admins: stats?.totalProjectAdmins ?? admins.length,
+        vendors: stats?.totalVendors ?? vendorsList.length,
     };
     function projectName(id) {
         return projects.find((p) => p.id === id)?.name;
@@ -323,6 +341,11 @@ function ProjectManagementPage() {
         setProjectForm(emptyProjectForm);
         setProjectError("");
         setProjectModalOpen(true);
+        if (vendorsList.length === 0) {
+            listVendors({ page: 1, pageSize: 100 })
+                .then((res) => setVendorsList(res?.vendors || []))
+                .catch(() => { });
+        }
     }
     function openEditProject(project) {
         setEditingProjectId(project.id);
@@ -330,9 +353,17 @@ function ProjectManagementPage() {
             name: project.name || "",
             description: project.description || "",
             panelLinks: Array.isArray(project.panelLinks) ? project.panelLinks : [],
+            vendorIds: Array.isArray(project.vendorIds)
+                ? project.vendorIds
+                : (project.assignedVendors || []).map((v) => v.id),
         });
         setProjectError("");
         setProjectModalOpen(true);
+        if (vendorsList.length === 0) {
+            listVendors({ page: 1, pageSize: 100 })
+                .then((res) => setVendorsList(res?.vendors || []))
+                .catch(() => { });
+        }
     }
     async function openProjectDetail(project) {
         setDetailProject(project);
@@ -348,7 +379,7 @@ function ProjectManagementPage() {
     }
     async function saveProject(e) {
         e.preventDefault();
-        const name = projectForm.name.trim();
+        const name = toProperName(projectForm.name);
         if (!name) {
             setProjectError("Project name is required.");
             return;
@@ -425,7 +456,11 @@ function ProjectManagementPage() {
                 navigate("/login", { replace: true });
                 return;
             }
-            setProjectLoadError(err instanceof Error ? err.message : "Could not delete project.");
+            const msg = err instanceof Error ? err.message : "Could not delete project.";
+            setDeleteBlockedInfo({
+                projectName: project.name,
+                message: msg,
+            });
         }
         finally {
             setDeletingProjectId(null);
@@ -653,6 +688,13 @@ function ProjectManagementPage() {
                           {detailProject.panelLinks.length !== 1 ? "s" : ""}
                         </span>
                       </span>
+                      <span className="pm-detail__meta-item">
+                        <Users size={12}/>
+                        <span>
+                          <strong>{(detailProject.assignedVendors || []).length}</strong>{" "}
+                          vendor{(detailProject.assignedVendors || []).length !== 1 ? "s" : ""}
+                        </span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -684,6 +726,28 @@ function ProjectManagementPage() {
                         </div>))}
                     </div>)}
                 </section>
+
+                {/* Assigned Vendors */}
+                <section className="projects-card">
+                  <div className="projects-section-heading">
+                    <div>
+                      <h2>Assigned Vendors ({(detailProject.assignedVendors || []).length})</h2>
+                      <p>Click a vendor to view their profile and assignments.</p>
+                    </div>
+                  </div>
+                  {(detailProject.assignedVendors || []).length === 0 ? (<p className="pm-empty-hint pm-empty-hint--spaced">
+                      No vendors assigned to this project yet. Edit the project to assign vendors.
+                    </p>) : (<div className="pm-user-types-list">
+                      {(detailProject.assignedVendors || []).map((v) => (<div key={v.id} className="pm-user-type-row">
+                          <button type="button" className="pm-user-type-row__role" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: '#ea580c', fontWeight: 600 }} onClick={() => navigate(`/vendors/${encodeURIComponent(v.id)}`)} title={`View ${v.name}`}>
+                            <UserRound size={12}/> {v.name}
+                          </button>
+                          <span className="pm-user-type-row__count" style={{ fontSize: '0.8rem', fontWeight: 500, color: '#64748b' }}>
+                            {v.email}
+                          </span>
+                        </div>))}
+                    </div>)}
+                </section>
               </div>
             </div>) : (
         /* ════════════════════════════════════════════════════════════════
@@ -699,21 +763,15 @@ function ProjectManagementPage() {
                   <div>
                     <h1>Project Management</h1>
                     <p>
-                      Create and manage child projects, their panels, users, and
-                      Project Admins.
+                      Create and manage projects, their panels, and assigned vendors.
                     </p>
                   </div>
                 </div>
                 <div className="projects-heading-actions" style={{ display: 'flex', gap: '8px' }}>
                   {canCreateProject && (
-                    <>
-                      <SecondaryButton icon={<UserRoundPlus size={15}/>} onClick={openAddAdmin}>
-                        Add Project Admin
-                      </SecondaryButton>
-                      <PrimaryButton icon={<Plus size={16}/>} onClick={openAddProject}>
-                        Add Project
-                      </PrimaryButton>
-                    </>
+                    <PrimaryButton icon={<Plus size={16}/>} onClick={openAddProject}>
+                      Add Project
+                    </PrimaryButton>
                   )}
                 </div>
               </section>
@@ -727,7 +785,7 @@ function ProjectManagementPage() {
               <section className="projects-summary-grid" aria-label="Project summary">
                 <SummaryCard title="Total Projects" value={counts.total} icon={<FolderKanban size={18}/>} tone="orange"/>
                 <SummaryCard title="Total Panels" value={counts.panels} icon={<LayoutGrid size={18}/>} tone="green"/>
-                <SummaryCard title="Total Project Admins" value={counts.admins} icon={<UsersRound size={18}/>} tone="blue"/>
+                <SummaryCard title="Total Vendors" value={counts.vendors} icon={<UsersRound size={18}/>} tone="blue"/>
               </section>
 
               {/* Projects card-grid */}
@@ -736,7 +794,7 @@ function ProjectManagementPage() {
                   <div>
                     <h2>Projects</h2>
                     <p>
-                      Click a project to view its panels and user breakdown.
+                      Click a project to view its panels and assigned vendors.
                     </p>
                   </div>
                 </div>
@@ -780,6 +838,11 @@ function ProjectManagementPage() {
                               {project.panelLinks.length} panel
                               {project.panelLinks.length !== 1 ? "s" : ""}
                             </span>
+                            <span>
+                              <Users size={10}/>{" "}
+                              {(project.assignedVendors || []).length} vendor
+                              {(project.assignedVendors || []).length !== 1 ? "s" : ""}
+                            </span>
                           </div>
                           <div className="pm-project-card__actions">
                             <button className="pm-project-card__view-btn" type="button" onClick={() => void openProjectDetail(project)}>
@@ -802,97 +865,6 @@ function ProjectManagementPage() {
                 <div className="projects-table-footer">
                   Showing {visibleProjects.length} of {projects.length} project
                   {projects.length !== 1 ? "s" : ""}
-                </div>
-              </section>
-
-              {/* Project Admins section */}
-              <section className="projects-card">
-                <div className="projects-section-heading">
-                  <div>
-                    <h2>Project Admins</h2>
-                    <p>Manage account details and project assignments.</p>
-                  </div>
-                  <button className="projects-button projects-button--secondary" type="button" onClick={openAddAdmin}>
-                    <UserRoundPlus size={15}/> Add Project Admin
-                  </button>
-                </div>
-                <div className="projects-table-scroll">
-                  <table className="projects-table projects-admins-table">
-                    <thead>
-                      <tr>
-                        <th>Admin Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Projects</th>
-                        <th>Status</th>
-                        <th>
-                          <span className="projects-visually-hidden">
-                            Actions
-                          </span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {admins.map((admin) => (<tr key={admin.id}>
-                          <td>
-                            <span className="projects-admin-person">
-                              <span className="projects-avatar">
-                                {initials(admin.name)}
-                              </span>
-                              <strong>{admin.name}</strong>
-                            </span>
-                          </td>
-                          <td>{admin.email}</td>
-                          <td>{admin.phone || "—"}</td>
-                          <td>
-                            {adminProjectIds(admin)
-                    .map((id) => projectName(id))
-                    .filter(Boolean)
-                    .join(", ") || (<span className="projects-unassigned">
-                                Unassigned
-                              </span>)}
-                          </td>
-                          <td>
-                            <span className={`projects-status projects-status--${admin.status.toLowerCase()}`}>
-                              {admin.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="projects-row-actions">
-                              <button type="button" aria-label={`View ${admin.name}`} title="View details" onClick={() => setViewAdmin(admin)}>
-                                <Users size={14}/>
-                              </button>
-                              {canModifyProject && (
-                                <button type="button" aria-label={`Edit ${admin.name}`} title="Edit" onClick={() => openEditAdmin(admin)}>
-                                  <Pencil size={14}/>
-                                </button>
-                              )}
-                              {canModifyProject && (
-                                <button type="button" aria-label={`${admin.status === "Active" ? "Deactivate" : "Activate"} ${admin.name}`} title={admin.status === "Active"
-                      ? "Deactivate"
-                      : "Activate"} onClick={() => toggleAdminStatus(admin)}>
-                                  <UserRound size={14}/>
-                                </button>
-                              )}
-                              {canDeleteProject && (
-                                <button type="button" aria-label={`Delete ${admin.name}`} title="Delete" onClick={() => deleteAdmin(admin)}>
-                                  <Trash2 size={14}/>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>))}
-                      {admins.length === 0 && (<tr>
-                          <td className="projects-empty-state" colSpan={6}>
-                            No Project Admins yet.
-                          </td>
-                        </tr>)}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="projects-table-footer">
-                  Showing {admins.length} Project Admin
-                  {admins.length !== 1 ? "s" : ""}
                 </div>
               </section>
             </>)}
@@ -945,6 +917,78 @@ function ProjectManagementPage() {
                   </div>)}
               </div>
 
+              {/* Assigned Vendors */}
+              <div className="pm-form-section">
+                <p className="pm-form-section-title">
+                  Assigned Vendors ({(projectForm.vendorIds || []).length})
+                </p>
+                <div className="projects-field">
+                  <span>Assign Vendors</span>
+                  <SearchableSelect
+                    options={vendorsList.map((v) => ({
+                      value: v.id,
+                      label: `${v.fullName}${v.email ? ` (${v.email})` : ""}${(projectForm.vendorIds || []).includes(v.id) ? " (assigned)" : ""}`,
+                      disabled: (projectForm.vendorIds || []).includes(v.id),
+                    }))}
+                    value=""
+                    onChange={(vid) => {
+                      if (!vid) return;
+                      setProjectForm((f) => ({
+                        ...f,
+                        vendorIds: (f.vendorIds || []).includes(vid)
+                          ? f.vendorIds
+                          : [...(f.vendorIds || []), vid],
+                      }));
+                    }}
+                    disabled={vendorsList.length === 0}
+                    placeholder={vendorsList.length ? "Select a vendor to assign" : "No vendors available"}
+                    searchPlaceholder="Search vendors by name or email..."
+                    ariaLabel="Assign vendors"
+                  />
+                </div>
+                {(projectForm.vendorIds || []).length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                    {(projectForm.vendorIds || []).map((vid) => {
+                      const matched = vendorsList.find((v) => v.id === vid) || (detailProject?.assignedVendors || []).find((v) => v.id === vid);
+                      const label = matched?.fullName || matched?.name || vid;
+                      return (
+                        <span
+                          key={vid}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            background: 'rgba(249, 99, 33, 0.1)',
+                            border: '1px solid rgba(249, 99, 33, 0.28)',
+                            color: '#ea580c',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            textTransform: 'capitalize',
+                          }}
+                        >
+                          {label}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${label}`}
+                            style={{ background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer', fontWeight: 700 }}
+                            onClick={() =>
+                              setProjectForm((f) => ({
+                                ...f,
+                                vendorIds: (f.vendorIds || []).filter((id) => id !== vid),
+                              }))
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {projectError && (<p className="projects-form-error" role="alert">
                   {projectError}
                 </p>)}
@@ -983,16 +1027,20 @@ function ProjectManagementPage() {
                   <span>Username</span>
                   <input value={adminForm.username} onChange={(e) => setAdminForm((f) => ({ ...f, username: e.target.value }))} placeholder="Optional"/>
                 </label>
-                <label className="projects-field">
+                <div className="projects-field">
                   <span>Status</span>
-                  <select value={adminForm.status} onChange={(e) => setAdminForm((f) => ({
-            ...f,
-            status: e.target.value,
-        }))}>
-                    <option>Active</option>
-                    <option>Inactive</option>
-                  </select>
-                </label>
+                  <SearchableSelect
+                    options={[
+                      { value: "Active", label: "Active" },
+                      { value: "Inactive", label: "Inactive" },
+                    ]}
+                    value={adminForm.status}
+                    onChange={(val) => setAdminForm((f) => ({ ...f, status: val || "Active" }))}
+                    placeholder="Select status"
+                    searchPlaceholder="Search status..."
+                    ariaLabel="Admin status"
+                  />
+                </div>
                 <fieldset className="projects-project-select projects-field--wide">
                   <legend>Projects</legend>
                   {projects.length === 0 ? (<p className="projects-unassigned">No projects yet.</p>) : (projects.map((p) => (<label key={p.id}>
@@ -1045,6 +1093,37 @@ function ProjectManagementPage() {
             ]}/>
             <ModalActions onCancel={() => setViewAdmin(null)} cancelLabel="Close" hideSubmit/>
           </>)}
+      </Modal>
+
+      {/* ════ Delete blocked popup ════ */}
+      <Modal
+        isOpen={Boolean(deleteBlockedInfo)}
+        onClose={() => setDeleteBlockedInfo(null)}
+        kicker="CANNOT DELETE PROJECT"
+        title={deleteBlockedInfo ? `Cannot delete "${deleteBlockedInfo.projectName}"` : "Cannot delete project"}
+        size="sm"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div
+            role="alert"
+            style={{
+              padding: '12px 14px',
+              borderRadius: '10px',
+              background: 'rgba(220, 38, 38, 0.08)',
+              border: '1px solid rgba(220, 38, 38, 0.25)',
+              color: '#b91c1c',
+              fontSize: '0.9rem',
+              lineHeight: 1.5,
+            }}
+          >
+            {deleteBlockedInfo?.message}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <PrimaryButton type="button" onClick={() => setDeleteBlockedInfo(null)}>
+              Got it
+            </PrimaryButton>
+          </div>
+        </div>
       </Modal>
 
       {/* ════ Fullscreen logo image preview lightbox ════ */}

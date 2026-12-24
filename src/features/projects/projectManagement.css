@@ -1229,6 +1229,7 @@
   font-weight: 720;
   line-height: 1.3;
   letter-spacing: -0.015em;
+  text-transform: capitalize;
 }
 
 .pm-project-card__desc {
@@ -1440,6 +1441,7 @@
   font-weight: 760;
   letter-spacing: -0.03em;
   line-height: 1.2;
+  text-transform: capitalize;
 }
 
 .pm-detail__description {
@@ -1520,6 +1522,7 @@
   color: var(--project-ink);
   font-size: 11px;
   font-weight: 650;
+  text-transform: capitalize;
 }
 
 .pm-panel-card__launch {
@@ -1573,6 +1576,7 @@
   color: var(--project-ink);
   font-size: 11px;
   font-weight: 620;
+  text-transform: capitalize;
 }
 
 .pm-user-type-row__role svg {

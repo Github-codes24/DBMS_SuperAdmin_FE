@@ -383,10 +383,10 @@ export async function updateUsersStatus(userIds, isActive) {
         };
     }
 }
-export async function resetUserPassword(id, password) {
+export async function resetUserPassword(id, password, logoutAllDevices = false) {
     await request(`/users/${encodeURIComponent(id)}/reset-password`, {
         method: 'POST',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, logoutAllDevices: Boolean(logoutAllDevices) }),
     });
 }
 export async function deleteUser(id) {

@@ -1,12 +1,13 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { Menu, ShieldCheck } from 'lucide-react';
 import AuthNavbarAction from '../AuthNavbarAction';
-import { getCurrentUser } from '../../features/auth/authService';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 import { useToast } from '../../context/useToast';
 const SECTION_MAP = {
     '/dashboard': 'Dashboard',
     '/users': 'User Management',
+    '/vendors': 'Vendor Management',
     '/project-management': 'Project Management',
     '/projects': 'Project Management',
     '/roles-permissions': 'Roles & Permissions',
@@ -18,7 +19,8 @@ const SECTION_MAP = {
 };
 export function TopNavbar({ onMenuClick, sectionTitle, actions }) {
     const location = useLocation();
-    const user = getCurrentUser();
+    const navigate = useNavigate();
+    const user = useSelector((state) => state.auth.user);
     const derivedTitle = sectionTitle || SECTION_MAP[location.pathname] || 'Workspace';
     let notifProps = {
         notifications: [],
@@ -74,12 +76,18 @@ export function TopNavbar({ onMenuClick, sectionTitle, actions }) {
 
         <NotificationCenter notifications={notifProps.notifications} onMarkAsRead={notifProps.onMarkAsRead} onMarkAllAsRead={notifProps.onMarkAllAsRead} onClearAll={notifProps.onClearAll}/>
 
-        <div className="app-navbar-profile" title={user?.email || 'superadmin'}>
+        <button
+          type="button"
+          className="app-navbar-profile"
+          title={user?.email || 'Profile'}
+          onClick={() => navigate('/settings')}
+          style={{ cursor: 'pointer' }}
+        >
           <span className="app-navbar-avatar">{initials}</span>
           <span className="app-navbar-profile-name">
             {user?.name || 'Super Admin'}
           </span>
-        </div>
+        </button>
 
         <AuthNavbarAction />
       </div>

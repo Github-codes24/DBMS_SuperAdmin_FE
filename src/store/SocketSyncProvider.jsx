@@ -68,6 +68,12 @@ export function SocketSyncProvider() {
       handleDeactivated(payload?.reason);
     });
 
+    socket.on('user:force-logout', (payload) => {
+      dispatch(logoutSuccess());
+      window.dispatchEvent(new Event(authSessionChangeEvent));
+      toast.error(payload?.reason || 'You have been logged out from all devices.');
+    });
+
     socket.on('user:role-updated', (payload) => {
       if (!payload) return;
       if (payload.isActive === false) {

@@ -120,12 +120,29 @@ function normalizePanelLinks(value) {
 }
 function mapProject(value) {
     const record = asRecord(value);
+    const assignedVendors = Array.isArray(record.assignedVendors)
+        ? record.assignedVendors
+            .filter((v) => typeof v === "object" && v !== null)
+            .map((v) => ({
+            id: optionalString(v.id ?? v._id),
+            name: optionalString(v.name ?? v.fullName) || "Vendor",
+            email: optionalString(v.email),
+            phoneNumber: optionalString(v.phoneNumber),
+            isActive: Boolean(v.isActive ?? true),
+        }))
+            .filter((v) => v.id)
+        : [];
+    const vendorIds = Array.isArray(record.vendorIds)
+        ? record.vendorIds.map(String)
+        : assignedVendors.map((v) => v.id);
     return {
         id: asString(record._id ?? record.id ?? record.projectId, "a project identifier"),
         projectId: optionalString(record.projectId),
         name: asString(record.name ?? record.projectName ?? record.title, "a project name"),
         description: optionalString(record.description),
         panelLinks: normalizePanelLinks(record.panelLinks),
+        assignedVendors,
+        vendorIds,
     };
 }
 function mapProjectAdmin(value) {
@@ -195,6 +212,8 @@ function projectPayload(project) {
         payload.description = (project.description || "").trim();
     if (project.panelLinks !== undefined)
         payload.panelLinks = project.panelLinks ?? [];
+    if (project.vendorIds !== undefined)
+        payload.vendorIds = project.vendorIds ?? [];
     return payload;
 }
 async function request(path, init) {

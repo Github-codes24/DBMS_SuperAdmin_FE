@@ -1,4 +1,4 @@
-import { BarChart3, BriefcaseBusiness, ShieldCheck, Users, LayoutDashboard, Settings } from 'lucide-react';
+import { BarChart3, BriefcaseBusiness, ShieldCheck, Users, Store, LayoutDashboard, Settings } from 'lucide-react';
 
 export const DEFAULT_NAVIGATION_ITEMS = [
   {
@@ -12,6 +12,12 @@ export const DEFAULT_NAVIGATION_ITEMS = [
     moduleKey: 'users',
     icon: Users,
     href: '/users',
+  },
+  {
+    label: 'Vendor Management',
+    moduleKey: 'vendors',
+    icon: Store,
+    href: '/vendors',
   },
   {
     label: 'Project Management',

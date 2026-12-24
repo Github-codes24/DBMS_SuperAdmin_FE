@@ -56,8 +56,10 @@ export function Sidebar({ items = DEFAULT_NAVIGATION_ITEMS, isOpen = false, onCl
         <nav className="app-sidebar-nav" aria-label="Main navigation">
           {filteredItems.map((item) => {
             const Icon = item.icon;
+            const matchesPrefix = (base) => pathname === base || pathname.startsWith(`${base}/`);
             const isActive =
-              pathname === item.href || (item.aliases && item.aliases.includes(pathname));
+              matchesPrefix(item.href) ||
+              (item.aliases && item.aliases.some((alias) => matchesPrefix(alias)));
             return (
               <Link
                 key={item.href}

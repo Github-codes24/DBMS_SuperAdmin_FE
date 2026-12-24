@@ -380,6 +380,11 @@ html.dark .app-navbar-profile,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-transform: capitalize;
+}
+
+.app-navbar-profile-name {
+  text-transform: capitalize;
 }
 
 .app-sidebar-profile-role {

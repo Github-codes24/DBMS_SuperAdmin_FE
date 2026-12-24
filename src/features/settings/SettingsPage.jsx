@@ -70,10 +70,10 @@ export default function SettingsPage() {
                 const data = await getMySettings();
                 const settings = data?.data;
                 setProfileData({
-                    name: settings?.user?.name || "",
-                    email: settings?.user?.email || "",
+                    name: settings?.user?.name || authUser?.name || "",
+                    email: settings?.user?.email || authUser?.email || "",
                     avatar: settings?.avatar || "",
-                    role: settings?.user?.role || "",
+                    role: settings?.user?.role || authUser?.role || "",
                 });
                 setEditProfile({
                     name: settings?.user?.name || "",
@@ -102,6 +102,14 @@ export default function SettingsPage() {
             }
             catch (error) {
                 console.error("Failed to fetch personal settings:", error);
+                if (authUser) {
+                    setProfileData((prev) => ({
+                        ...prev,
+                        name: prev.name || authUser.name || "",
+                        email: prev.email || authUser.email || "",
+                        role: prev.role || authUser.role || "",
+                    }));
+                }
             }
         };
         fetchMySettings();
@@ -230,7 +238,7 @@ export default function SettingsPage() {
 
                 {/* Profile Details */}
                 <div className="pt-1">
-                  <h2 className="text-xl font-bold text-gray-900">
+                  <h2 className="text-xl font-bold text-gray-900 capitalize">
                     {profileData.name || "Super Admin"}
                   </h2>
 
@@ -248,7 +256,7 @@ export default function SettingsPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Full Name
                     </label>
-                    <input type="text" value={profileData.name} readOnly disabled className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed"/>
+                    <input type="text" value={profileData.name} readOnly disabled className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed capitalize"/>
                   </div>
 
                   {/* Email */}

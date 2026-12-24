@@ -132,7 +132,7 @@ function UserDetailPage() {
                 <Avatar name={user.fullName} size="lg" />
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{user.fullName}</h2>
+                    <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, textTransform: 'capitalize' }}>{user.fullName}</h2>
                     <StatusBadge
                       status={user.status === 'active' ? 'Active' : 'Inactive'}
                       size="sm"

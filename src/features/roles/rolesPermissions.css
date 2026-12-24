@@ -212,6 +212,7 @@
   font-weight: 700;
   color: var(--text-primary, #0f172a);
   font-size: 0.92rem;
+  text-transform: capitalize;
 }
 
 .prm-role-code-sub {

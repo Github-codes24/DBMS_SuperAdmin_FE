@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Users as UsersIcon, Plus, Eye, Pencil, KeyRound, Trash2, MoreHorizontal } from 'lucide-react';
+import { Users as UsersIcon, Plus, Eye, EyeOff, Pencil, KeyRound, Trash2, MoreHorizontal } from 'lucide-react';
 import { hasModulePermission } from '../../constants/platformModules';
 import ResponsiveLayout from '../../components/layout/ResponsiveLayout';
 import { useToast, useConfirm } from '../../context';
 import { AlertMessage } from '../../components/notifications';
 import { Modal, SideDrawer } from '../../components/overlays';
 import { Avatar, StatusBadge } from '../../components/data-display';
+import { ProjectChipsCell } from '../../components/data-display/ProjectChipsCell';
 import { TableSkeletonRows, EmptyState, NoSearchResults } from '../../components/feedback';
 import { PrimaryButton, SecondaryButton } from '../../components/ui/buttons';
 import { SearchableSelect } from '../../components/ui/forms/SearchableSelect';
@@ -18,6 +19,15 @@ import { listProjects } from '../projects/projectService';
 
 const PAGE_SIZE = 10;
 const emptyForm = { name: '', email: '', phoneNumber: '', password: '', role: '', projects: [] };
+function toProperName(val) {
+    return String(val || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
+}
+
 function getErrorMessage(error) {
     return error instanceof Error ? error.message : 'An unexpected error occurred.';
 }
@@ -143,6 +153,8 @@ function UserManagementPage() {
     const userDetailsRequestId = useRef(0);
     const [passwordResetUser, setPasswordResetUser] = useState(null);
     const [newPassword, setNewPassword] = useState('');
+    const [showResetPassword, setShowResetPassword] = useState(false);
+    const [logoutAllDevices, setLogoutAllDevices] = useState(true);
     const [passwordResetError, setPasswordResetError] = useState('');
     const [isResettingPassword, setIsResettingPassword] = useState(false);
     const [formError, setFormError] = useState('');
@@ -392,7 +404,7 @@ function UserManagementPage() {
     }
     async function saveUser(event) {
         event.preventDefault();
-        const trimmedName = form.name.trim();
+        const trimmedName = toProperName(form.name);
         const trimmedEmail = form.email.trim();
         const trimmedPhone = form.phoneNumber.trim();
         if (trimmedName.length < 2 || trimmedName.length > 100) {
@@ -547,10 +559,15 @@ function UserManagementPage() {
         setIsResettingPassword(true);
         setPasswordResetError('');
         try {
-            await resetUserPassword(passwordResetUser.id, newPassword);
-            toast.success(`Password reset for ${passwordResetUser.name}.`);
+            await resetUserPassword(passwordResetUser.id, newPassword, logoutAllDevices);
+            toast.success(
+                logoutAllDevices
+                    ? `Password reset and logged out from all devices for ${passwordResetUser.name}.`
+                    : `Password reset for ${passwordResetUser.name}.`
+            );
             setPasswordResetUser(null);
             setNewPassword('');
+            setLogoutAllDevices(true);
         }
         catch (error) {
             if (error instanceof AuthenticationError) {
@@ -627,21 +644,30 @@ function UserManagementPage() {
         </label>
         <div className="user-filters">
           <div className="filter-caption"><span className="filter-glyph" aria-hidden="true">☷</span> Filters</div>
-          <label className="filter-select">
-            <span className="visually-hidden">Filter by role</span>
-            <select value={roleFilter} onChange={(event) => updateFilter(setRoleFilter, event.target.value)}>
-              <option value="All">All roles</option>
-              {roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-            </select>
-          </label>
-          <label className="filter-select">
-            <span className="visually-hidden">Filter by status</span>
-            <select value={statusFilter} onChange={(event) => updateFilter(setStatusFilter, event.target.value)}>
-              <option value="All">All statuses</option>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </label>
+          <div className="filter-select" style={{ minWidth: '175px' }}>
+            <SearchableSelect
+              options={[{ value: 'All', label: 'All roles' }, ...roleOptions]}
+              value={roleFilter}
+              onChange={(val) => updateFilter(setRoleFilter, val || 'All')}
+              placeholder="All roles"
+              searchPlaceholder="Search roles..."
+              ariaLabel="Filter by role"
+            />
+          </div>
+          <div className="filter-select" style={{ minWidth: '155px' }}>
+            <SearchableSelect
+              options={[
+                { value: 'All', label: 'All statuses' },
+                { value: 'Active', label: 'Active' },
+                { value: 'Inactive', label: 'Inactive' },
+              ]}
+              value={statusFilter}
+              onChange={(val) => updateFilter(setStatusFilter, val || 'All')}
+              placeholder="All statuses"
+              searchPlaceholder="Search status..."
+              ariaLabel="Filter by status"
+            />
+          </div>
         </div>
       </section>
 
@@ -659,7 +685,7 @@ function UserManagementPage() {
                 element.indeterminate = !allPageUsersSelected && pageUsers.some((user) => selectedUsers.has(user.id));
         }} disabled={isLoading || isBulkUpdating || isAssigningProjects || pageUsers.length === 0} onChange={(event) => togglePageSelection(event.target.checked)}/>
               </th>
-              <th scope="col">USER ID</th>
+              <th scope="col">SR. NO.</th>
               <th scope="col">USER</th>
               <th scope="col">EMAIL ADDRESS</th>
               <th scope="col">ROLE</th>
@@ -680,11 +706,11 @@ function UserManagementPage() {
                             Create user
                           </button>} size="sm"/>)}
                   </td>
-                </tr>) : (pageUsers.map((user) => (<tr key={user.id}>
+                </tr>) : (pageUsers.map((user, index) => (<tr key={user.id}>
                     <td className="user-selection-cell">
                       <input type="checkbox" aria-label={`Select ${user.name}`} checked={selectedUsers.has(user.id)} disabled={isBulkUpdating || isAssigningProjects} onChange={(event) => toggleUserSelection(user, event.target.checked)}/>
                     </td>
-                    <td><span className="user-id-chip">{user.userId}</span></td>
+                    <td><span className="user-id-chip">{(page - 1) * PAGE_SIZE + index + 1}</span></td>
                     <td><button type="button" className="user-cell user-cell-link" title={`View ${user.name}`} onClick={() => void openView(user)}>
                       <Avatar name={user.name} size="sm"/>
                       <span className="user-identity"><strong>{user.name}</strong><span>Platform account</span></span>
@@ -711,21 +737,12 @@ function UserManagementPage() {
                     </td>
                     <td className="secondary-cell">{user.phone || '—'}</td>
                     <td className="project-cell">
-                      {user.projectItems?.length ? (
-                        <div className="project-links-list">
-                          {user.projectItems.map((project) => (
-                            <button
-                              key={project.id}
-                              type="button"
-                              className="project-link-chip"
-                              title={`View project ${project.name}`}
-                              onClick={() => navigate(`/project-management?projectId=${encodeURIComponent(project.id)}`)}
-                            >
-                              {project.name}
-                            </button>
-                          ))}
-                        </div>
-                      ) : '—'}
+                      <ProjectChipsCell
+                        projects={user.projectItems}
+                        onSelectProject={(projectId) =>
+                          navigate(`/project-management?projectId=${encodeURIComponent(projectId)}`)
+                        }
+                      />
                     </td>
                     <td>
                       <button
@@ -875,24 +892,29 @@ function UserManagementPage() {
               ariaLabel="Select user role"
             />
           </label>
-          <label className="field assigned-projects-field">
+          <div className="field assigned-projects-field">
             <span>Assigned projects</span>
-            <select disabled={projectOptions.length === 0} value="" onChange={(event) => {
-            const selectedProject = event.target.value;
-            if (!selectedProject)
-                return;
-            setForm((current) => ({
-                ...current,
-                projects: current.projects.includes(selectedProject)
+            <SearchableSelect
+              options={projectOptions.map((project) => ({
+                value: project.id,
+                label: `${project.name}${form.projects.includes(project.id) ? ' (assigned)' : ''}`,
+                disabled: form.projects.includes(project.id),
+              }))}
+              value=""
+              onChange={(selectedProject) => {
+                if (!selectedProject) return;
+                setForm((current) => ({
+                  ...current,
+                  projects: current.projects.includes(selectedProject)
                     ? current.projects
                     : [...current.projects, selectedProject],
-            }));
-        }}>
-              <option value="">{projectOptions.length ? 'Select a project' : 'Projects unavailable'}</option>
-              {projectOptions.map((project) => (<option key={project.id} value={project.id} disabled={form.projects.includes(project.id)}>
-                  {project.name}{form.projects.includes(project.id) ? ' (assigned)' : ''}
-                </option>))}
-            </select>
+                }));
+              }}
+              disabled={projectOptions.length === 0}
+              placeholder={projectOptions.length ? 'Select a project' : 'Projects unavailable'}
+              searchPlaceholder="Search projects..."
+              ariaLabel="Assign projects"
+            />
             {form.projects.length > 0 && (<div className="selected-projects" aria-label="Selected projects">
                 {form.projects.map((project) => (<span className="selected-project-chip" key={project}>
                     {projectOptions.find((option) => option.id === project)?.name ?? project}
@@ -905,7 +927,7 @@ function UserManagementPage() {
             <span className="field-hint">
               Optional. Select one or more projects.
             </span>
-          </label>
+          </div>
           <div className="modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
             <SecondaryButton onClick={closeForm}>Cancel</SecondaryButton>
             <PrimaryButton type="submit" disabled={isSaving || projectOptions.length === 0} isLoading={isSaving} loadingText="Saving...">
@@ -1005,7 +1027,49 @@ function UserManagementPage() {
         {passwordResetUser && (<form className="user-form" onSubmit={submitPasswordReset}>
             <p>Set a new password for {passwordResetUser.name}.</p>
             {passwordResetError && <div className="inline-alert inline-alert--error" role="alert">{passwordResetError}</div>}
-            <label className="field"><span>New password <span className="required-mark">*</span></span><input type="password" autoComplete="new-password" minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required/></label>
+            <label className="field">
+              <span>New password <span className="required-mark">*</span></span>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type={showResetPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={128}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  style={{ width: '100%', paddingRight: '38px' }}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword((prev) => !prev)}
+                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                  title={showResetPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    background: 'none',
+                    border: 0,
+                    padding: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showResetPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', color: '#334155', cursor: 'pointer', marginTop: '4px' }}>
+              <input
+                type="checkbox"
+                checked={logoutAllDevices}
+                onChange={(event) => setLogoutAllDevices(event.target.checked)}
+                style={{ width: '16px', height: '16px', accentColor: '#f96321', cursor: 'pointer' }}
+              />
+              <span>Logout from all devices</span>
+            </label>
             <div className="modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
               <SecondaryButton onClick={closePasswordReset}>Cancel</SecondaryButton>
               <PrimaryButton type="submit" disabled={isResettingPassword} isLoading={isResettingPassword} loadingText="Saving...">
@@ -1066,6 +1130,8 @@ function UserManagementPage() {
                   setActionMenuState(null);
                   setPasswordResetUser(target);
                   setNewPassword('');
+                  setShowResetPassword(false);
+                  setLogoutAllDevices(true);
                   setPasswordResetError('');
                 }}
               >

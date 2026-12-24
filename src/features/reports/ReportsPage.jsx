@@ -18,6 +18,7 @@ import ResponsiveLayout from '../../components/layout/ResponsiveLayout'
 import { StatisticsCard } from '../../components/data-display'
 import { AlertMessage } from '../../components/notifications'
 import { EmptyState } from '../../components/feedback'
+import { SearchableSelect } from '../../components/ui/forms/SearchableSelect'
 import { PrimaryButton, SecondaryButton, IconButton } from '../../components/ui/buttons'
 import api from '../../api/axiosClient'
 import { listProjects } from '../projects/projectService'
@@ -629,14 +630,16 @@ function ReportsPage() {
 
   const headerActions = (
     <div className="reports-header-actions">
-      <label className="reports-date-control">
-        <CalendarDays size={15} aria-hidden="true" />
-        <span className="reports-visually-hidden">Dashboard date range</span>
-        <select value={dateRange} onChange={(event) => changeDateRange(event.target.value)}>
-          {dateRanges.map((range) => <option key={range}>{range}</option>)}
-        </select>
-        <ChevronDown size={13} aria-hidden="true" />
-      </label>
+      <div className="reports-date-control" style={{ minWidth: '170px', border: 0, padding: 0, background: 'transparent' }}>
+        <SearchableSelect
+          options={dateRanges.map((range) => ({ value: range, label: range }))}
+          value={dateRange}
+          onChange={(val) => changeDateRange(val)}
+          placeholder="Select date range"
+          searchPlaceholder="Search range..."
+          ariaLabel="Dashboard date range"
+        />
+      </div>
       <IconButton
         icon={<RefreshCw size={15} />}
         ariaLabel="Refresh report"
@@ -694,20 +697,28 @@ function ReportsPage() {
               <p>Select a report category and apply filters to view detailed information.</p>
             </div>
             <form className="reports-filter-form" onSubmit={generateReport}>
-              <label className="reports-field">
+              <div className="reports-field">
                 <span>Report Type</span>
-                <select value={effectiveReportType} onChange={(event) => { setReportType(event.target.value); setStatus('All') }}>
-                  {reportTypes.map((type) => (
-                    <option key={type}>{type}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="reports-field">
+                <SearchableSelect
+                  options={reportTypes.map((type) => ({ value: type, label: type }))}
+                  value={effectiveReportType}
+                  onChange={(val) => { setReportType(val); setStatus('All') }}
+                  placeholder="Select report type"
+                  searchPlaceholder="Search report type..."
+                  ariaLabel="Report Type"
+                />
+              </div>
+              <div className="reports-field">
                 <span>Date Range</span>
-                <select value={dateRange} onChange={(event) => changeDateRange(event.target.value)}>
-                  {dateRanges.map((range) => <option key={range}>{range}</option>)}
-                </select>
-              </label>
+                <SearchableSelect
+                  options={dateRanges.map((range) => ({ value: range, label: range }))}
+                  value={dateRange}
+                  onChange={(val) => changeDateRange(val)}
+                  placeholder="Select date range"
+                  searchPlaceholder="Search date range..."
+                  ariaLabel="Date Range"
+                />
+              </div>
               {dateRange === customDateRange && (
                 <>
                   <label className="reports-field">
@@ -735,26 +746,35 @@ function ReportsPage() {
                   </p>
                 </>
               )}
-              <label className="reports-field">
+              <div className="reports-field">
                 <span>Status</span>
-                <select value={effectiveStatus} onChange={(event) => setStatus(event.target.value)}>
-                  <option>All</option>
-                  {statusesByReport[effectiveReportType].map((item) => <option key={item}>{item}</option>)}
-                </select>
-              </label>
+                <SearchableSelect
+                  options={[
+                    { value: 'All', label: 'All' },
+                    ...statusesByReport[effectiveReportType].map((item) => ({ value: item, label: item })),
+                  ]}
+                  value={effectiveStatus}
+                  onChange={(val) => setStatus(val || 'All')}
+                  placeholder="All"
+                  searchPlaceholder="Search status..."
+                  ariaLabel="Status"
+                />
+              </div>
               {['User Report', 'Vendor Report'].includes(effectiveReportType) && (
-                <label className="reports-field">
+                <div className="reports-field">
                   <span>Project (optional)</span>
-                  <select
+                  <SearchableSelect
+                    options={[
+                      { value: '', label: 'All Projects' },
+                      ...projects.map((project) => ({ value: project.id, label: project.name })),
+                    ]}
                     value={projectId}
-                    onChange={(event) => setProjectId(event.target.value)}
-                  >
-                    <option value="">All Projects</option>
-                    {projects.map((project) => (
-                      <option key={project.id} value={project.id}>{project.name}</option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(val) => setProjectId(val || '')}
+                    placeholder="All Projects"
+                    searchPlaceholder="Search projects..."
+                    ariaLabel="Project (optional)"
+                  />
+                </div>
               )}
               {projectLoadError && ['User Report', 'Vendor Report'].includes(effectiveReportType) && (
                 <p className="reports-custom-range-note reports-project-error" role="status">
