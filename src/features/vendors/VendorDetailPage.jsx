@@ -8,6 +8,7 @@ import {
   FolderKanban,
   Clock,
   PhoneCall,
+  ChevronRight,
 } from 'lucide-react';
 import ResponsiveLayout from '../../components/layout/ResponsiveLayout';
 import { Avatar, StatusBadge } from '../../components/data-display';
@@ -43,6 +44,9 @@ export default function VendorDetailPage() {
   const [vendor, setVendor] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
   const [assignedTelecallers, setAssignedTelecallers] = useState([]);
+  const [assignedTelecallersTotal, setAssignedTelecallersTotal] = useState(0);
+  const [projectSearch, setProjectSearch] = useState('');
+  const [telecallerSearch, setTelecallerSearch] = useState('');
   const [projectNameMap, setProjectNameMap] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,7 +67,7 @@ export default function VendorDetailPage() {
           return [];
         }),
         listProjects().catch(() => []),
-        listTelecallers({ vendorId, page: 1, pageSize: 50 }).catch(() => ({ telecallers: [] })),
+        listTelecallers({ vendorId, page: 1, pageSize: 100 }).catch(() => ({ telecallers: [], total: 0 })),
       ])
         .then(([vendorData, logs, projects, telecallerRes]) => {
           if (cancelled) return;
@@ -74,7 +78,9 @@ export default function VendorDetailPage() {
           });
           setProjectNameMap(pMap);
           setVendor(vendorData);
-          setAssignedTelecallers(Array.isArray(telecallerRes?.telecallers) ? telecallerRes.telecallers : []);
+          const tcList = Array.isArray(telecallerRes?.telecallers) ? telecallerRes.telecallers : [];
+          setAssignedTelecallers(tcList);
+          setAssignedTelecallersTotal(Number(telecallerRes?.total ?? tcList.length));
           setAuditLogs(
             Array.isArray(logs) && logs.length > 0 ? logs : vendorData.activityHistory ?? []
           );
@@ -178,58 +184,186 @@ export default function VendorDetailPage() {
             </section>
           </div>
 
-          <section className="users-card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <FolderKanban size={16} /> Assigned Projects ({vendor.assignedProjects?.length || 0})
-            </h3>
-            {vendor.assignedProjects?.length ? (
-              <ul className="user-audit-project-list">
-                {vendor.assignedProjects.map((project) => (
-                  <li key={project.id}>
-                    <button
-                      type="button"
-                      className="project-link-inline"
-                      onClick={() => navigate(`/project-management?projectId=${encodeURIComponent(project.id)}`)}
-                      title={`View ${projectNameMap[project.id] || project.name || project.id}`}
-                    >
-                      <strong>{projectNameMap[project.id] || project.name || project.id}</strong>
-                    </button>
-                    <span>Project ID: {project.id}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="user-audit-empty">No project assignments are recorded.</p>
-            )}
-          </section>
+          <div className="vendor-assigned-grid">
+            <section className="users-card" style={{ padding: '18px 20px' }}>
+              <div className="vendor-assigned-header">
+                <h3>
+                  <FolderKanban size={16} /> Assigned Projects
+                </h3>
+                <span className="vendor-assigned-count">{vendor.assignedProjects?.length || 0}</span>
+              </div>
+              {vendor.assignedProjects?.length ? (
+                <>
+                  <input
+                    type="search"
+                    className="vendor-assigned-search"
+                    placeholder="Search assigned projects..."
+                    aria-label="Search assigned projects"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                  />
+                  <div className="vendor-assigned-scroll">
+                    {(() => {
+                      const filteredProjects = vendor.assignedProjects.filter((project) => {
+                        const q = projectSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        const name = (projectNameMap[project.id] || project.name || project.id).toLowerCase();
+                        return name.includes(q) || String(project.id).toLowerCase().includes(q);
+                      });
+                      if (!filteredProjects.length) {
+                        return <p className="user-audit-empty">No matching projects found.</p>;
+                      }
+                      return (
+                        <ul className="vendor-assigned-list">
+                          {filteredProjects.map((project) => {
+                            const projectName = projectNameMap[project.id] || project.name || project.id;
+                            return (
+                              <li key={project.id}>
+                                <button
+                                  type="button"
+                                  className="vendor-assigned-card"
+                                  onClick={() => navigate(`/project-management?projectId=${encodeURIComponent(project.id)}`)}
+                                  title={`View ${projectName}`}
+                                >
+                                  <div className="vendor-assigned-card__left">
+                                    <span className="vendor-assigned-card__icon" aria-hidden="true">
+                                      <FolderKanban size={16} />
+                                    </span>
+                                    <div className="vendor-assigned-card__info">
+                                      <span className="vendor-assigned-card__title">{projectName}</span>
+                                      <span className="vendor-assigned-card__meta">
+                                        <span className="user-id-chip" style={{ fontSize: '11px', padding: '1px 7px' }}>
+                                          {project.id}
+                                        </span>
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className="vendor-assigned-card__right" aria-hidden="true">
+                                    <ChevronRight size={16} />
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
+                  </div>
+                </>
+              ) : (
+                <p className="user-audit-empty">No project assignments are recorded.</p>
+              )}
+            </section>
 
-          <section className="users-card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <PhoneCall size={16} /> Assigned Telecallers ({assignedTelecallers.length})
-            </h3>
-            {assignedTelecallers.length ? (
-              <ul className="user-audit-project-list">
-                {assignedTelecallers.map((tc) => (
-                  <li key={tc.id}>
+            <section className="users-card" style={{ padding: '18px 20px' }}>
+              <div className="vendor-assigned-header">
+                <h3>
+                  <PhoneCall size={16} /> Assigned Telecallers
+                </h3>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  {assignedTelecallersTotal > 0 && (
                     <button
                       type="button"
                       className="project-link-inline"
-                      onClick={() => navigate(`/telecallers/${encodeURIComponent(tc.id)}`)}
-                      title={`View ${tc.fullName}`}
-                      style={{ textTransform: 'capitalize' }}
+                      style={{ fontSize: '12px', fontWeight: 600 }}
+                      onClick={() => navigate(`/telecallers?vendorId=${encodeURIComponent(vendor.id)}`)}
                     >
-                      <strong>{tc.fullName}</strong>
+                      View all
                     </button>
-                    <span>
-                      {tc.telecallerId} · {tc.mobileNumber} · {tc.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="user-audit-empty">No telecallers are assigned to this vendor.</p>
-            )}
-          </section>
+                  )}
+                  <span className="vendor-assigned-count">{assignedTelecallersTotal}</span>
+                </div>
+              </div>
+              {assignedTelecallers.length ? (
+                <>
+                  <input
+                    type="search"
+                    className="vendor-assigned-search"
+                    placeholder="Search assigned telecallers..."
+                    aria-label="Search assigned telecallers"
+                    value={telecallerSearch}
+                    onChange={(e) => setTelecallerSearch(e.target.value)}
+                  />
+                  <div className="vendor-assigned-scroll">
+                    {(() => {
+                      const filteredTelecallers = assignedTelecallers.filter((tc) => {
+                        const q = telecallerSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          (tc.fullName || '').toLowerCase().includes(q) ||
+                          (tc.telecallerId || '').toLowerCase().includes(q) ||
+                          (tc.mobileNumber || '').toLowerCase().includes(q) ||
+                          (tc.region || '').toLowerCase().includes(q)
+                        );
+                      });
+                      if (!filteredTelecallers.length) {
+                        return <p className="user-audit-empty">No matching telecallers found.</p>;
+                      }
+                      return (
+                        <ul className="vendor-assigned-list">
+                          {filteredTelecallers.map((tc) => {
+                            const isTcActive = tc.status === 'Active';
+                            const isTcDisabled = tc.status === 'Disabled';
+                            const pillStyle = isTcActive
+                              ? { bg: 'rgba(22, 163, 74, 0.12)', color: '#15803d', dot: '#16a34a' }
+                              : isTcDisabled
+                                ? { bg: 'rgba(220, 38, 38, 0.12)', color: '#b91c1c', dot: '#dc2626' }
+                                : { bg: 'rgba(234, 88, 12, 0.12)', color: '#c2410c', dot: '#ea580c' };
+                            return (
+                              <li key={tc.id}>
+                                <button
+                                  type="button"
+                                  className="vendor-assigned-card"
+                                  onClick={() => navigate(`/telecallers/${encodeURIComponent(tc.id)}`)}
+                                  title={`View ${tc.fullName}`}
+                                >
+                                  <div className="vendor-assigned-card__left">
+                                    <Avatar name={tc.fullName} size="sm" />
+                                    <div className="vendor-assigned-card__info">
+                                      <span className="vendor-assigned-card__title">{tc.fullName}</span>
+                                      <span className="vendor-assigned-card__meta">
+                                        <span className="user-id-chip" style={{ fontSize: '11px', padding: '1px 7px' }}>
+                                          {tc.telecallerId}
+                                        </span>
+                                        {tc.mobileNumber && <span>{tc.mobileNumber}</span>}
+                                        {tc.region && <span style={{ textTransform: 'capitalize' }}>· {tc.region}</span>}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className="vendor-assigned-card__right">
+                                    <span
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        padding: '3px 9px',
+                                        borderRadius: '999px',
+                                        background: pillStyle.bg,
+                                        color: pillStyle.color,
+                                        fontSize: '11px',
+                                        fontWeight: 600,
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: pillStyle.dot }} />
+                                      {tc.status === 'Disabled' ? 'Inactive' : tc.status}
+                                    </span>
+                                    <ChevronRight size={16} aria-hidden="true" />
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
+                  </div>
+                </>
+              ) : (
+                <p className="user-audit-empty">No telecallers are assigned to this vendor.</p>
+              )}
+            </section>
+          </div>
 
           <section className="users-card" style={{ padding: '18px 20px' }}>
             <h3 style={{ margin: '0 0 14px 0', fontSize: '1rem', fontWeight: 700 }}>
