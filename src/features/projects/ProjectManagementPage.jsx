@@ -18,14 +18,7 @@ const PROJECT_ADMINS_STORAGE_KEY = "platform-admin.project-admins";
 const emptyProjectForm = {
     name: "",
     description: "",
-    logo: "",
-    theme: DEFAULT_PROJECT_THEME,
-    startDate: "",
-    endDate: "",
-    status: "Upcoming",
-    adminId: "",
     panelLinks: [],
-    userTypes: [],
 };
 const emptyAdminForm = {
     name: "",
@@ -120,11 +113,9 @@ function processLogoFile(file) {
         reader.readAsDataURL(file);
     });
 }
-function ProjectLogo({ name, logo, theme, size }) {
-    const [err, setErr] = useState(false);
-    const src = logo?.trim();
-    return (<span className={`pm-project-logo pm-project-logo--${size}`} style={{ background: theme || DEFAULT_PROJECT_THEME }}>
-      {src && !err ? (<img src={src} alt={name} onError={() => setErr(true)}/>) : (initials(name))}
+function ProjectLogo({ name, size }) {
+    return (<span className={`pm-project-logo pm-project-logo--${size}`} style={{ background: DEFAULT_PROJECT_THEME }}>
+      {initials(name)}
     </span>);
 }
 function SummaryCard({ title, value, icon, tone }) {
@@ -169,41 +160,19 @@ function ProjectManagementPage() {
     const [adminForm, setAdminForm] = useState(emptyAdminForm);
     const [projectError, setProjectError] = useState("");
     const [adminError, setAdminError] = useState("");
-    const [logoUploadMode, setLogoUploadMode] = useState("upload");
-    const [logoFileError, setLogoFileError] = useState("");
-    const handleLogoFileChange = async (e) => {
-        const file = e.target.files?.[0];
-        if (!file)
-            return;
-        setLogoFileError("");
-        try {
-            const dataUrl = await processLogoFile(file);
-            setProjectForm((f) => ({ ...f, logo: dataUrl }));
-        }
-        catch (err) {
-            setLogoFileError(err instanceof Error ? err.message : "Failed to process logo.");
-        }
-        finally {
-            e.target.value = "";
-        }
-    };
     // ── list controls ──
     const [searchParams, setSearchParams] = useSearchParams();
     const urlProjectId = searchParams.get("projectId") || "";
     const [search, setSearch] = useState(() => searchParams.get("search") || "");
-    const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "All");
-    const [sortField, setSortField] = useState(() => searchParams.get("sort") || "name");
     const [sortAscending, setSortAscending] = useState(() => searchParams.get("order") !== "desc");
     useEffect(() => {
         const next = new URLSearchParams();
         if (search.trim()) next.set("search", search.trim());
-        if (statusFilter && statusFilter !== "All") next.set("status", statusFilter);
-        if (sortField && sortField !== "name") next.set("sort", sortField);
         if (!sortAscending) next.set("order", "desc");
         const activeProjectId = detailProject?.id || detailProject?.projectId || urlProjectId;
         if (activeProjectId) next.set("projectId", activeProjectId);
         setSearchParams(next, { replace: true });
-    }, [search, statusFilter, sortField, sortAscending, detailProject, urlProjectId, setSearchParams]);
+    }, [search, sortAscending, detailProject, urlProjectId, setSearchParams]);
     useEffect(() => {
         if (!urlProjectId) return;
         const currentId = detailProject?.id || detailProject?.projectId;
@@ -329,72 +298,40 @@ function ProjectManagementPage() {
     const visibleProjects = useMemo(() => {
         const q = search.trim().toLowerCase();
         return projects
-            .filter((p) => statusFilter === "All" || p.status === statusFilter)
             .filter((p) => !q ||
             p.name.toLowerCase().includes(q) ||
             p.description.toLowerCase().includes(q))
             .sort((a, b) => {
-            const cmp = a[sortField].localeCompare(b[sortField]);
+            const cmp = a.name.localeCompare(b.name);
             return sortAscending ? cmp : -cmp;
         });
-    }, [projects, search, sortAscending, sortField, statusFilter]);
+    }, [projects, search, sortAscending]);
     const counts = {
         total: stats?.totalProjects ?? projects.length,
-        active: stats?.activeProjects ??
-            projects.filter((p) => p.status === "Active").length,
-        completed: stats?.completedProjects ??
-            projects.filter((p) => p.status === "Completed").length,
-        hold: stats?.onHoldProjects ??
-            projects.filter((p) => p.status === "On Hold").length,
-        upcoming: stats?.upcomingProjects ??
-            projects.filter((p) => p.status === "Upcoming").length,
+        panels: stats?.totalPanels ?? projects.reduce((sum, p) => sum + (p.panelLinks?.length || 0), 0),
         admins: stats?.totalProjectAdmins ?? admins.length,
     };
     function projectName(id) {
         return projects.find((p) => p.id === id)?.name;
     }
-    function assignedAdmin(id) {
-        return admins.find((a) => a.id === id);
-    }
-    function projectAdmin(p) {
-        if (p.admin?.name) {
-            return {
-                id: p.admin.id || p.adminId,
-                name: p.admin.name,
-                email: p.admin.email || "",
-                phone: p.admin.phone || "",
-                username: p.admin.username || "",
-                status: "Active",
-                projectIds: [p.id],
-            };
-        }
-        return (admins.find((a) => a.projectIds.includes(p.id)) ??
-            assignedAdmin(p.adminId));
-    }
     function adminProjectIds(a) {
-        return [
-            ...new Set([
-                ...a.projectIds,
-                ...projects.filter((p) => p.adminId === a.id).map((p) => p.id),
-            ]),
-        ];
+        return [...new Set([...(a.projectIds || [])])];
     }
     // ── Project handlers ──────────────────────────────────────────────────────
     function openAddProject() {
         setEditingProjectId(null);
         setProjectForm(emptyProjectForm);
         setProjectError("");
-        setLogoFileError("");
-        setLogoUploadMode("upload");
         setProjectModalOpen(true);
     }
     function openEditProject(project) {
-        const { id, ...values } = project;
-        setEditingProjectId(id);
-        setProjectForm(values);
+        setEditingProjectId(project.id);
+        setProjectForm({
+            name: project.name || "",
+            description: project.description || "",
+            panelLinks: Array.isArray(project.panelLinks) ? project.panelLinks : [],
+        });
         setProjectError("");
-        setLogoFileError("");
-        setLogoUploadMode(project.logo?.startsWith("http") ? "url" : "upload");
         setProjectModalOpen(true);
     }
     async function openProjectDetail(project) {
@@ -416,12 +353,6 @@ function ProjectManagementPage() {
             setProjectError("Project name is required.");
             return;
         }
-        if (projectForm.startDate &&
-            projectForm.endDate &&
-            projectForm.endDate < projectForm.startDate) {
-            setProjectError("End date cannot be earlier than start date.");
-            return;
-        }
         for (const pl of projectForm.panelLinks) {
             if (!pl.name.trim()) {
                 setProjectError("Each panel must have a name.");
@@ -429,12 +360,6 @@ function ProjectManagementPage() {
             }
             if (!pl.url.trim()) {
                 setProjectError(`Panel "${pl.name}" must have a URL.`);
-                return;
-            }
-        }
-        for (const ut of projectForm.userTypes) {
-            if (!ut.role.trim()) {
-                setProjectError("Each user type must have a role name.");
                 return;
             }
         }
@@ -708,37 +633,18 @@ function ProjectManagementPage() {
               {/* Header card */}
               <div className="pm-detail__header-card">
                 <div className="pm-detail__header-accent" style={{
-                background: detailProject.theme || DEFAULT_PROJECT_THEME,
+                background: DEFAULT_PROJECT_THEME,
             }}/>
                 <div className="pm-detail__header-body">
-                  <ProjectLogo name={detailProject.name} logo={detailProject.logo} theme={detailProject.theme} size="lg"/>
+                  <ProjectLogo name={detailProject.name} size="lg"/>
                   <div className="pm-detail__header-info">
                     <div className="pm-detail__header-top">
                       <h2 className="pm-detail__title">{detailProject.name}</h2>
-                      <span className={`projects-status projects-status--${statusClass(detailProject.status)}`}>
-                        {detailProject.status}
-                      </span>
                     </div>
                     {detailProject.description && (<p className="pm-detail__description">
                         {detailProject.description}
                       </p>)}
                     <div className="pm-detail__meta-row">
-                      {detailProject.startDate && (<span className="pm-detail__meta-item">
-                          <Calendar size={12}/>
-                          <span>
-                            Start{" "}
-                            <strong>
-                              {formatDate(detailProject.startDate)}
-                            </strong>
-                          </span>
-                        </span>)}
-                      {detailProject.endDate && (<span className="pm-detail__meta-item">
-                          <Calendar size={12}/>
-                          <span>
-                            End{" "}
-                            <strong>{formatDate(detailProject.endDate)}</strong>
-                          </span>
-                        </span>)}
                       <span className="pm-detail__meta-item">
                         <LayoutGrid size={12}/>
                         <span>
@@ -747,22 +653,6 @@ function ProjectManagementPage() {
                           {detailProject.panelLinks.length !== 1 ? "s" : ""}
                         </span>
                       </span>
-                      {totalUsers(detailProject) > 0 && (<span className="pm-detail__meta-item">
-                          <Users size={12}/>
-                          <span>
-                            <strong>
-                              {totalUsers(detailProject).toLocaleString()}
-                            </strong>{" "}
-                            users
-                          </span>
-                        </span>)}
-                      {projectAdmin(detailProject) && (<span className="pm-detail__meta-item">
-                          <UserRound size={12}/>
-                          <span>
-                            Admin:{" "}
-                            <strong>{projectAdmin(detailProject).name}</strong>
-                          </span>
-                        </span>)}
                     </div>
                   </div>
                 </div>
@@ -783,7 +673,7 @@ function ProjectManagementPage() {
                     </p>) : (<div className="pm-panels-grid">
                       {detailProject.panelLinks.map((pl, i) => (<div key={i} className="pm-panel-card">
                           <span className="pm-panel-card__icon" style={{
-                        background: detailProject.theme || DEFAULT_PROJECT_THEME,
+                        background: DEFAULT_PROJECT_THEME,
                     }}>
                             <LayoutGrid size={14}/>
                           </span>
@@ -792,35 +682,6 @@ function ProjectManagementPage() {
                             <ExternalLink size={11}/> Launch
                           </a>
                         </div>))}
-                    </div>)}
-                </section>
-
-                {/* User Types */}
-                <section className="projects-card">
-                  <div className="projects-section-heading">
-                    <div>
-                      <h2>User Types</h2>
-                      <p>Breakdown of users by role in this project.</p>
-                    </div>
-                  </div>
-                  {detailProject.userTypes.length === 0 ? (<p className="pm-empty-hint pm-empty-hint--spaced">
-                      No user types defined. Edit the project to add user type
-                      breakdowns.
-                    </p>) : (<div className="pm-user-types-list">
-                      {detailProject.userTypes.map((ut, i) => (<div key={i} className="pm-user-type-row">
-                          <span className="pm-user-type-row__role">
-                            <UserRound size={12}/> {ut.role}
-                          </span>
-                          <span className="pm-user-type-row__count">
-                            {ut.count.toLocaleString()}
-                          </span>
-                        </div>))}
-                      {detailProject.userTypes.length > 1 && (<div className="pm-user-type-total">
-                          <span>Total Users</span>
-                          <strong>
-                            {totalUsers(detailProject).toLocaleString()}
-                          </strong>
-                        </div>)}
                     </div>)}
                 </section>
               </div>
@@ -865,11 +726,8 @@ function ProjectManagementPage() {
               {/* Stats */}
               <section className="projects-summary-grid" aria-label="Project summary">
                 <SummaryCard title="Total Projects" value={counts.total} icon={<FolderKanban size={18}/>} tone="orange"/>
-                <SummaryCard title="Active Projects" value={counts.active} icon={<CircleCheck size={18}/>} tone="green"/>
-                <SummaryCard title="Completed Projects" value={counts.completed} icon={<Clock3 size={18}/>} tone="purple"/>
+                <SummaryCard title="Total Panels" value={counts.panels} icon={<LayoutGrid size={18}/>} tone="green"/>
                 <SummaryCard title="Total Project Admins" value={counts.admins} icon={<UsersRound size={18}/>} tone="blue"/>
-                <SummaryCard title="On Hold" value={counts.hold} icon={<PauseCircle size={18}/>} tone="orange"/>
-                <SummaryCard title="Upcoming" value={counts.upcoming} icon={<CalendarClock size={18}/>} tone="green"/>
               </section>
 
               {/* Projects card-grid */}
@@ -891,39 +749,24 @@ function ProjectManagementPage() {
                     </span>
                     <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search project name or description…"/>
                   </label>
-                  <label className="projects-filter">
-                    <span className="projects-visually-hidden">
-                      Filter by status
-                    </span>
-                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                      <option value="All">All statuses</option>
-                      {projectStatuses.map((s) => (<option key={s}>{s}</option>))}
-                    </select>
-                    <ChevronDown size={14} aria-hidden="true"/>
-                  </label>
-                  <button className="projects-sort-button" type="button" onClick={() => changeSort(sortField === "name" ? "startDate" : "name")} title={`Sort by ${sortField === "name" ? "start date" : "project name"}`}>
-                    <ArrowDownUp size={14}/> Sort:{" "}
-                    {sortField === "name" ? "Name" : "Start date"}
+                  <button className="projects-sort-button" type="button" onClick={() => setSortAscending((prev) => !prev)} title="Sort by project name">
+                    <ArrowDownUp size={14}/> Sort: Name
                     <span>{sortAscending ? "↑" : "↓"}</span>
                   </button>
                 </div>
 
-                {isLoadingProjects ? (<CardSkeleton count={6} variant="project"/>) : visibleProjects.length === 0 ? (search || statusFilter !== "All" ? (<NoSearchResults query={search} onClearSearch={() => {
+                {isLoadingProjects ? (<CardSkeleton count={6} variant="project"/>) : visibleProjects.length === 0 ? (search ? (<NoSearchResults query={search} onClearSearch={() => {
                     setSearch("");
-                    setStatusFilter("All");
                 }}/>) : (<EmptyState title="No projects yet" description="Get started by clicking Add Project to create the first project." action={<button type="button" className="projects-button projects-button--primary" onClick={openAddProject}>
                           <Plus size={15}/> Add Project
                         </button>}/>)) : (<div className="pm-cards-grid">
                     {visibleProjects.map((project) => (<article key={project.id} className="pm-project-card" style={{
-                        "--card-theme": project.theme || DEFAULT_PROJECT_THEME,
+                        "--card-theme": DEFAULT_PROJECT_THEME,
                     }}>
                         <div className="pm-project-card__accent"/>
                         <div className="pm-project-card__body">
                           <div className="pm-project-card__header">
-                            <ProjectLogo name={project.name} logo={project.logo} theme={project.theme} size="sm"/>
-                            <span className={`projects-status projects-status--${statusClass(project.status)}`}>
-                              {project.status}
-                            </span>
+                            <ProjectLogo name={project.name} size="sm"/>
                           </div>
                           <h3 className="pm-project-card__name">
                             {project.name}
@@ -932,19 +775,11 @@ function ProjectManagementPage() {
                             {project.description || "No description provided."}
                           </p>
                           <div className="pm-project-card__meta">
-                            {project.startDate && (<span>
-                                <Calendar size={10}/>{" "}
-                                {formatDate(project.startDate)}
-                              </span>)}
                             <span>
                               <LayoutGrid size={10}/>{" "}
                               {project.panelLinks.length} panel
                               {project.panelLinks.length !== 1 ? "s" : ""}
                             </span>
-                            {totalUsers(project) > 0 && (<span>
-                                <Users size={10}/>{" "}
-                                {totalUsers(project).toLocaleString()} users
-                              </span>)}
                           </div>
                           <div className="pm-project-card__actions">
                             <button className="pm-project-card__view-btn" type="button" onClick={() => void openProjectDetail(project)}>
@@ -1076,131 +911,12 @@ function ProjectManagementPage() {
                     </span>
                     <input autoFocus value={projectForm.name} onChange={(e) => setProjectForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Customer Portal" required/>
                   </label>
-                  <label className="projects-field">
-                    <span>Status</span>
-                    <select value={projectForm.status} onChange={(e) => setProjectForm((f) => ({
-            ...f,
-            status: e.target.value,
-        }))}>
-                      {projectStatuses.map((s) => (<option key={s}>{s}</option>))}
-                    </select>
-                  </label>
                   <label className="projects-field projects-field--wide">
                     <span>Description</span>
                     <textarea rows={3} value={projectForm.description} onChange={(e) => setProjectForm((f) => ({
             ...f,
             description: e.target.value,
         }))} placeholder="Briefly describe the project…"/>
-                  </label>
-                </div>
-              </div>
-
-              {/* Branding */}
-              <div className="pm-form-section">
-                <p className="pm-form-section-title">Branding</p>
-                <div className="projects-form-grid">
-                  <div className="projects-field projects-field--wide">
-                    <span>
-                      Project Logo{" "}
-                      <small>(upload file or leave blank to use initials)</small>
-                    </span>
-                    <div className="pm-logo-upload-wrap">
-                      {logoUploadMode === "upload" ? (<>
-                          {projectForm.logo ? (<div className="pm-logo-preview-box">
-                              <div className="pm-logo-preview-thumb" style={{
-                    background: projectForm.theme || DEFAULT_PROJECT_THEME,
-                    cursor: "pointer",
-                }} title="Click to view full preview" onClick={() => setPreviewImage({
-                    src: projectForm.logo,
-                    alt: projectForm.name || "Project Logo",
-                })}>
-                                <img src={projectForm.logo} alt="Project Logo Preview"/>
-                              </div>
-                              <div className="pm-logo-preview-info">
-                                <span className="pm-logo-preview-title">
-                                  Logo selected
-                                </span>
-                                <span className="pm-logo-preview-hint">
-                                  Shown on project cards, headers and panels
-                                </span>
-                                <div className="pm-logo-preview-actions">
-                                  <label className="pm-logo-btn pm-logo-btn--secondary">
-                                    <Upload size={12}/> Replace
-                                    <input type="file" accept="image/*" hidden onChange={handleLogoFileChange}/>
-                                  </label>
-                                  <button type="button" className="pm-logo-btn pm-logo-btn--danger" onClick={() => setProjectForm((f) => ({
-                    ...f,
-                    logo: "",
-                }))}>
-                                    <Trash2 size={12}/> Remove
-                                  </button>
-                                </div>
-                              </div>
-                            </div>) : (<label className="pm-logo-dropzone">
-                              <input type="file" accept="image/*" hidden onChange={handleLogoFileChange}/>
-                              <div className="pm-logo-dropzone-icon">
-                                <Upload size={20}/>
-                              </div>
-                              <div className="pm-logo-dropzone-copy">
-                                <strong>Click to upload logo or drag & drop</strong>
-                                <small>
-                                  PNG, JPG, SVG, WebP (max 2MB, square recommended)
-                                </small>
-                              </div>
-                            </label>)}
-                          {logoFileError && (<p className="pm-logo-error">{logoFileError}</p>)}
-                          <button type="button" className="pm-logo-mode-switch" onClick={() => setLogoUploadMode("url")}>
-                            Or enter an image URL instead
-                          </button>
-                        </>) : (<>
-                          <input value={projectForm.logo} onChange={(e) => setProjectForm((f) => ({
-                ...f,
-                logo: e.target.value,
-            }))} placeholder="https://example.com/logo.png"/>
-                          <button type="button" className="pm-logo-mode-switch" onClick={() => setLogoUploadMode("upload")}>
-                            ← Switch back to file upload
-                          </button>
-                        </>)}
-                    </div>
-                  </div>
-                  <div className="projects-field">
-                    <span>Theme Color</span>
-                    <div className="pm-color-row">
-                      <input type="color" className="pm-color-swatch" value={projectForm.theme || DEFAULT_PROJECT_THEME} onChange={(e) => setProjectForm((f) => ({
-            ...f,
-            theme: e.target.value,
-        }))}/>
-                      <input className="pm-color-text" value={projectForm.theme} onChange={(e) => setProjectForm((f) => ({
-            ...f,
-            theme: e.target.value,
-        }))} placeholder="#f96321"/>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Timeline */}
-              <div className="pm-form-section">
-                <p className="pm-form-section-title">Timeline</p>
-                <div className="projects-form-grid">
-                  <label className="projects-field">
-                    <span>Start Date</span>
-                    <input type="date" value={projectForm.startDate} onChange={(e) => setProjectForm((f) => ({
-            ...f,
-            startDate: e.target.value,
-        }))}/>
-                  </label>
-                  <label className="projects-field">
-                    <span>
-                      End Date{" "}
-                      <small style={{ color: "#9ca3af", fontWeight: 400 }}>
-                        (Optional)
-                      </small>
-                    </span>
-                    <input type="date" min={projectForm.startDate || undefined} value={projectForm.endDate} onChange={(e) => setProjectForm((f) => ({
-            ...f,
-            endDate: e.target.value,
-        }))}/>
                   </label>
                 </div>
               </div>
@@ -1227,44 +943,6 @@ function ProjectManagementPage() {
                         </button>
                       </div>))}
                   </div>)}
-              </div>
-
-              {/* User Types */}
-              <div className="pm-form-section">
-                <div className="pm-form-section-heading">
-                  <p className="pm-form-section-title">
-                    User Types ({projectForm.userTypes.length})
-                  </p>
-                  <button type="button" className="pm-add-row-btn" onClick={addUserType}>
-                    <Plus size={12}/> Add Type
-                  </button>
-                </div>
-                {projectForm.userTypes.length === 0 ? (<p className="pm-empty-hint">
-                    Specify user roles and their expected counts for this
-                    project.
-                  </p>) : (<div className="pm-dynamic-list">
-                    {projectForm.userTypes.map((ut, i) => (<div key={i} className="pm-dynamic-row">
-                        <input value={ut.role} onChange={(e) => updateUserType(i, "role", e.target.value)} placeholder="Role, e.g. Admin"/>
-                        <input type="number" min="0" value={ut.count} onChange={(e) => updateUserType(i, "count", Number(e.target.value))} placeholder="Count"/>
-                        <button type="button" className="pm-remove-btn" aria-label="Remove user type" onClick={() => removeUserType(i)}>
-                          <X size={13}/>
-                        </button>
-                      </div>))}
-                  </div>)}
-              </div>
-
-              {/* Assignment */}
-              <div className="pm-form-section">
-                <p className="pm-form-section-title">Assignment</p>
-                <label className="projects-field">
-                  <span>Project Admin</span>
-                  <select value={projectForm.adminId} onChange={(e) => setProjectForm((f) => ({ ...f, adminId: e.target.value }))}>
-                    <option value="">Unassigned</option>
-                    {admins.filter(isProjectAdminActive).map((a) => (<option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>))}
-                  </select>
-                </label>
               </div>
 
               {projectError && (<p className="projects-form-error" role="alert">

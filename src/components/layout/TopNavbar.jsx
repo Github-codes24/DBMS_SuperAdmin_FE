@@ -1,10 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, ShieldCheck, Sun, Moon } from 'lucide-react';
+import { Menu, ShieldCheck } from 'lucide-react';
 import AuthNavbarAction from '../AuthNavbarAction';
 import { getCurrentUser } from '../../features/auth/authService';
 import { NotificationCenter } from '../notifications/NotificationCenter';
 import { useToast } from '../../context/useToast';
-import { useTheme } from '../../context';
 const SECTION_MAP = {
     '/dashboard': 'Dashboard',
     '/users': 'User Management',
@@ -15,17 +14,12 @@ const SECTION_MAP = {
     '/reports': 'Reports',
     '/settings': 'Settings',
     '/settings/appearance': 'Settings',
+    '/notifications': 'Notifications',
 };
 export function TopNavbar({ onMenuClick, sectionTitle, actions }) {
     const location = useLocation();
     const user = getCurrentUser();
     const derivedTitle = sectionTitle || SECTION_MAP[location.pathname] || 'Workspace';
-    const { effectiveMode, setMode, applyTheme, colorId, customColor } = useTheme();
-    const handleToggleTheme = () => {
-        const nextMode = effectiveMode === 'dark' ? 'light' : 'dark';
-        setMode(nextMode);
-        applyTheme({ mode: nextMode, colorId, customColor });
-    };
     let notifProps = {
         notifications: [],
         onMarkAsRead: () => { },
@@ -77,10 +71,6 @@ export function TopNavbar({ onMenuClick, sectionTitle, actions }) {
 
       <div className="app-navbar-right">
         {actions}
-
-        <button className="app-navbar-theme-toggle" type="button" aria-label={`Switch to ${effectiveMode === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${effectiveMode === 'dark' ? 'light' : 'dark'} mode`} onClick={handleToggleTheme}>
-          {effectiveMode === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
-        </button>
 
         <NotificationCenter notifications={notifProps.notifications} onMarkAsRead={notifProps.onMarkAsRead} onMarkAllAsRead={notifProps.onMarkAllAsRead} onClearAll={notifProps.onClearAll}/>
 

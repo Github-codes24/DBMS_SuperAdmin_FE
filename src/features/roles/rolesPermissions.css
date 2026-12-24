@@ -553,3 +553,18 @@
   color: #f96321;
   background: rgba(249, 99, 33, 0.08);
 }
+
+.prm-role-name-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.prm-role-name-link:hover .prm-role-display {
+  color: #ea580c;
+  text-decoration: underline;
+}

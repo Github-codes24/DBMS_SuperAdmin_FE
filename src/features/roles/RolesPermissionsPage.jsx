@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Check,
   Eye,
   Lock,
+  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
@@ -69,6 +71,7 @@ function RolesPermissionsPage() {
   const canCreateRole = hasModulePermission(authUser, 'roles', 'create');
   const canModifyRole = hasModulePermission(authUser, 'roles', 'modify');
   const canDeleteRole = hasModulePermission(authUser, 'roles', 'delete');
+  const [actionMenuState, setActionMenuState] = useState(null);
   const { confirm } = useConfirm();
 
   // URL-synced filters & pagination
@@ -438,7 +441,14 @@ function RolesPermissionsPage() {
                       <td>
                         <div className="prm-role-name-stack">
                           <div className="prm-role-name-cell">
-                            <span className="prm-role-display">{role.displayName || role.name}</span>
+                            <button
+                              type="button"
+                              className="prm-role-name-link"
+                              title={`View ${role.displayName || role.name} details`}
+                              onClick={() => navigate(`/roles-permissions/${encodeURIComponent(role.id)}`)}
+                            >
+                              <span className="prm-role-display">{role.displayName || role.name}</span>
+                            </button>
                             {isSystem && (
                               <span className="prm-system-badge" title="Predefined system role">
                                 <Lock size={11} /> SYSTEM
@@ -518,44 +528,33 @@ function RolesPermissionsPage() {
                       </td>
 
                       <td>
-                        <div className="prm-row-actions">
+                        <div className="user-actions-menu-wrap" style={{ justifyContent: 'flex-end', width: '100%' }}>
                           <button
                             type="button"
-                            className="prm-action-btn"
-                            onClick={() => navigate(`/roles-permissions/${encodeURIComponent(role.id)}`)}
-                            title="View role details & assigned users"
+                            className="user-actions-trigger"
+                            aria-haspopup="menu"
+                            aria-expanded={actionMenuState?.role?.id === role.id}
+                            aria-label={`Actions for ${role.displayName || role.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (actionMenuState?.role?.id === role.id) {
+                                setActionMenuState(null);
+                                return;
+                              }
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const openUpwards = rect.bottom + 170 > window.innerHeight;
+                              setActionMenuState({
+                                role,
+                                isSystem,
+                                top: openUpwards ? undefined : rect.bottom + 6,
+                                bottom: openUpwards ? window.innerHeight - rect.top + 6 : undefined,
+                                right: Math.max(12, window.innerWidth - rect.right),
+                              });
+                            }}
                           >
-                            <Eye size={14} />
-                            <span>View</span>
+                            <MoreHorizontal size={15} aria-hidden="true" />
+                            <span>Actions</span>
                           </button>
-
-                          {!isSystem && (
-                            <>
-                              {canModifyRole && (
-                                <button
-                                  type="button"
-                                  className="prm-action-btn"
-                                  onClick={() => openEditModal(role)}
-                                  title="Edit role"
-                                >
-                                  <Pencil size={14} />
-                                  <span>Edit</span>
-                                </button>
-                              )}
-                              {canDeleteRole && (
-                                <button
-                                  type="button"
-                                  className="prm-action-btn prm-action-btn--danger"
-                                  disabled={deletingId === role.id}
-                                  onClick={() => void handleDeleteRole(role)}
-                                  title="Delete role"
-                                >
-                                  <Trash2 size={14} />
-                                  <span>{deletingId === role.id ? '...' : 'Delete'}</span>
-                                </button>
-                              )}
-                            </>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -754,6 +753,67 @@ function RolesPermissionsPage() {
           </div>
         </form>
       </Modal>
+      {actionMenuState && typeof document !== 'undefined' && createPortal(
+        <>
+          <div className="user-actions-backdrop" onClick={() => setActionMenuState(null)} />
+          <div
+            className="user-actions-dropdown"
+            role="menu"
+            style={{
+              position: 'fixed',
+              top: actionMenuState.top,
+              bottom: actionMenuState.bottom,
+              right: actionMenuState.right,
+            }}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="user-actions-item user-actions-item--view"
+              onClick={() => {
+                const target = actionMenuState.role;
+                setActionMenuState(null);
+                navigate(`/roles-permissions/${encodeURIComponent(target.id)}`);
+              }}
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>View Details</span>
+            </button>
+            {!actionMenuState.isSystem && canModifyRole && (
+              <button
+                type="button"
+                role="menuitem"
+                className="user-actions-item user-actions-item--edit"
+                onClick={() => {
+                  const target = actionMenuState.role;
+                  setActionMenuState(null);
+                  openEditModal(target);
+                }}
+              >
+                <Pencil size={14} aria-hidden="true" />
+                <span>Edit Role</span>
+              </button>
+            )}
+            {!actionMenuState.isSystem && canDeleteRole && (
+              <button
+                type="button"
+                role="menuitem"
+                className="user-actions-item user-actions-item--delete"
+                disabled={deletingId === actionMenuState.role.id}
+                onClick={() => {
+                  const target = actionMenuState.role;
+                  setActionMenuState(null);
+                  void handleDeleteRole(target);
+                }}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>{deletingId === actionMenuState.role.id ? 'Deleting...' : 'Delete Role'}</span>
+              </button>
+            )}
+          </div>
+        </>,
+        document.body
+      )}
     </ResponsiveLayout>
   );
 }

@@ -1,18 +1,19 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import ResponsiveLayout from "../../components/layout/ResponsiveLayout";
-import ThemeSettingsPage from "./ThemeSettingsPage";
+import { Avatar } from "../../components/data-display";
+// import ThemeSettingsPage from "./ThemeSettingsPage";
 import { useToast } from "../../context";
 import { hasModulePermission } from "../../constants/platformModules";
 import { updateSecuritySettings, updateMaintenanceMode, updateGeneralSettings, getPlatformSettings, getMySettings, updateMyNotifications, updateMyProfile, } from "./settingsService";
 const tabs = [
-    "Appearance",
-    "Platform Security",
-    "General & Maintenance",
+    // "Appearance",
+    // "Platform Security",
+    // "General & Maintenance",
     "Personal Information",
 ];
 export default function SettingsPage() {
-    const [activeTab, setActiveTab] = useState("Appearance");
+    const [activeTab, setActiveTab] = useState("Personal Information");
     const { toast } = useToast();
     const authUser = useSelector((state) => state.auth.user);
     const canModifySettings = hasModulePermission(authUser, "settings", "modify");
@@ -215,46 +216,16 @@ export default function SettingsPage() {
             </button>))}
         </div>
 
-        {activeTab === "Appearance" && <ThemeSettingsPage />}
+        {/* {activeTab === "Appearance" && <ThemeSettingsPage />} */}
 
         {activeTab === "Personal Information" && (<div className="space-y-5">
             {/* Profile Card */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               {/* Profile Header */}
-              <div className="flex flex-col sm:flex-row items-start gap-5 mb-6">
-                {/* Profile Photo */}
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mb-6">
+                {/* Avatar */}
                 <div className="flex flex-col items-center shrink-0">
-                  <div className="relative h-20 w-20 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 text-2xl font-semibold overflow-hidden border-2 border-orange-400">
-                    {editProfile.avatar || profileData.avatar ? (<img src={editProfile.avatar || profileData.avatar} alt="Profile" className="h-full w-full object-cover rounded-full"/>) : ((profileData.name || "A").trim().charAt(0).toUpperCase())}
-                  </div>
-
-                  <label className="mt-3 text-sm font-medium text-orange-600 cursor-pointer hover:text-orange-700">
-                    Change Profile Picture
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file && file.size > 2 * 1024 * 1024) {
-                    toast.error("Image size must be less than 2MB");
-                    return;
-                }
-                if (file && !file.type.startsWith("image/")) {
-                    toast.error("Please select a valid image");
-                    return;
-                }
-                if (!file)
-                    return;
-                const reader = new FileReader();
-                reader.onload = () => {
-                    const imageData = reader.result;
-                    if (typeof imageData === "string") {
-                        setEditProfile((prev) => ({
-                            ...prev,
-                            avatar: imageData,
-                        }));
-                    }
-                };
-                reader.readAsDataURL(file);
-            }}/>
-                  </label>
+                  <Avatar name={profileData.name || "User"} size="lg" />
                 </div>
 
                 {/* Profile Details */}
@@ -264,12 +235,8 @@ export default function SettingsPage() {
                   </h2>
 
                   <div className="mt-2 inline-block bg-purple-100 text-purple-700 text-xs font-medium px-3 py-1 rounded-full">
-                    Super Admin Master Account
+                    {profileData.role || "Platform Account"}
                   </div>
-
-                  <p className="text-sm text-gray-500 mt-2">
-                    Senior Super Admin & Chief Data Officer
-                  </p>
                 </div>
               </div>
 
@@ -279,59 +246,25 @@ export default function SettingsPage() {
                   {/* Full Name */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Full Name *
+                      Full Name
                     </label>
-                    <input type="text" value={editProfile.name} onChange={(e) => setEditProfile((prev) => ({
-                ...prev,
-                name: e.target.value,
-            }))} className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm"/>
+                    <input type="text" value={profileData.name} readOnly disabled className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed"/>
                   </div>
 
                   {/* Email */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Email Address *
+                      Email Address
                     </label>
-                    <input type="email" value={profileData.email} readOnly className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm"/>
+                    <input type="email" value={profileData.email} readOnly disabled className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed"/>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Role
                     </label>
-                    <input type="text" value={profileData.role} readOnly className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm"/>
+                    <input type="text" value={profileData.role} readOnly disabled className="w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed"/>
                   </div>
                 </div>
-              </div>
-
-              {/* Footer Buttons */}
-              <div className="border-t border-gray-200 mt-6 pt-4 flex justify-end gap-4">
-                <button type="button" onClick={() => setEditProfile({
-                name: profileData.name,
-                avatar: profileData.avatar,
-            })} className="px-4 py-2 text-sm text-gray-700 hover:text-gray-900">
-                  Cancel
-                </button>
-
-                <button type="button" onClick={async () => {
-                try {
-                    await updateMyProfile({
-                        name: editProfile.name,
-                        avatar: editProfile.avatar,
-                    });
-                    setProfileData((prev) => ({
-                        ...prev,
-                        name: editProfile.name,
-                        avatar: editProfile.avatar,
-                    }));
-                    toast.success("Profile updated successfully");
-                }
-                catch (error) {
-                    console.error("Profile update failed:", error);
-                    toast.error("Failed to update profile");
-                }
-            }} className={`bg-orange-500 hover:bg-orange-600 text-white text-sm px-5 py-2.5 rounded-lg transition-colors${canModifySettings ? "" : " hidden"}`}>
-                  Save Profile Changes
-                </button>
               </div>
             </div>
 
@@ -420,7 +353,7 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>)}
-        {activeTab === "Platform Security" && (<div className="bg-white rounded-xl border border-gray-200 p-6 space-y-6">
+        {/* {activeTab === "Platform Security" && (<div className="bg-white rounded-xl border border-gray-200 p-6 space-y-6">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">
                 Platform Security
@@ -576,11 +509,10 @@ export default function SettingsPage() {
             <button onClick={saveMaintenanceSettings} disabled={maintenanceLoading} className={`bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 mr-10 rounded-lg disabled:opacity-50${canModifySettings ? "" : " hidden"}`}>
               {maintenanceLoading ? "Saving..." : "Save Maintenance Settings"}
             </button>
-            {/* General Settings Save */}
             <button type="submit" disabled={generalLoading} className={`bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-lg disabled:opacity-50${canModifySettings ? "" : " hidden"}`}>
               {generalLoading ? "Saving..." : "Save General Settings"}
             </button>
-          </form>)}
+          </form>)} */}
       </div>
     </ResponsiveLayout>);
 }

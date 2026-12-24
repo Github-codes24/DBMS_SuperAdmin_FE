@@ -25,6 +25,7 @@
   width: 100%;
   max-width: 100%;
   align-items: flex-start;
+  padding-top: var(--navbar-height);
 }
 
 .app-layout-main {
@@ -56,8 +57,10 @@
   background: var(--navbar-bg, var(--color-bg-surface));
   border-bottom: 1px solid var(--navbar-border, var(--color-slate-200));
   box-shadow: var(--shadow-xs);
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 40;
   transition: background-color 200ms ease, border-color 200ms ease;
 }
@@ -244,13 +247,13 @@ html.dark .app-navbar-profile,
   flex: 0 0 var(--sidebar-width);
   display: flex;
   flex-direction: column;
-  position: sticky;
+  position: fixed;
   top: calc(var(--navbar-height) + var(--space-3));
+  left: var(--space-3);
   height: calc(100vh - var(--navbar-height) - var(--space-6));
   max-height: calc(100dvh - var(--navbar-height) - var(--space-6));
-  overflow-y: auto;
-  overflow-x: hidden;
-  margin: var(--space-3) 0 var(--space-3) var(--space-3);
+  overflow: hidden;
+  margin: 0;
   padding: var(--space-4) var(--space-3) var(--space-3);
   background: var(--color-bg-surface);
   border: 1px solid var(--border-color-default);
@@ -258,8 +261,12 @@ html.dark .app-navbar-profile,
   box-shadow: var(--shadow-sm);
   transition: transform var(--duration-normal) var(--ease-default);
   z-index: 30;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-color-strong) transparent;
+}
+
+@media (min-width: 1025px) {
+  .app-layout-main {
+    margin-left: calc(var(--sidebar-width) + var(--space-3));
+  }
 }
 
 .app-sidebar-brand {
@@ -392,6 +399,7 @@ html.dark .app-navbar-profile,
     bottom: 0;
     margin: 0;
     height: 100vh;
+    overflow-y: auto;
     border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
     box-shadow: var(--shadow-2xl);
     z-index: 50;

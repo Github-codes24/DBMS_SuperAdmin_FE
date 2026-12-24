@@ -118,48 +118,14 @@ function normalizePanelLinks(value) {
     }))
         .filter((pl) => pl.name || pl.url);
 }
-function normalizeUserTypes(value) {
-    if (!Array.isArray(value))
-        return [];
-    return value
-        .filter((item) => typeof item === "object" && item !== null)
-        .map((item) => ({
-        role: optionalString(item.role),
-        count: typeof item.count === "number" ? item.count : Number(item.count ?? 0),
-    }))
-        .filter((ut) => ut.role);
-}
 function mapProject(value) {
     const record = asRecord(value);
-    const adminRaw = record.adminId ??
-        record.projectAdminId ??
-        record.projectAdmin ??
-        record.assignedAdmin;
-    let adminObj = undefined;
-    if (typeof adminRaw === "object" && adminRaw !== null) {
-        const aRec = adminRaw;
-        adminObj = {
-            id: optionalString(aRec._id ?? aRec.id),
-            name: optionalString(aRec.name ?? aRec.fullName),
-            email: optionalString(aRec.email),
-            phone: optionalString(aRec.phone),
-            username: optionalString(aRec.username),
-        };
-    }
     return {
         id: asString(record._id ?? record.id ?? record.projectId, "a project identifier"),
         projectId: optionalString(record.projectId),
         name: asString(record.name ?? record.projectName ?? record.title, "a project name"),
         description: optionalString(record.description),
-        logo: optionalString(record.logo),
-        theme: optionalString(record.theme) || "#f96321",
-        startDate: optionalString(record.startDate ?? record.start_date).slice(0, 10),
-        endDate: optionalString(record.endDate ?? record.end_date).slice(0, 10),
-        status: normalizeStatus(record.status ?? record.projectStatus),
-        adminId: relatedId(adminRaw, "a project admin identifier"),
-        admin: adminObj,
         panelLinks: normalizePanelLinks(record.panelLinks),
-        userTypes: normalizeUserTypes(record.userTypes),
     };
 }
 function mapProjectAdmin(value) {
@@ -227,22 +193,8 @@ function projectPayload(project) {
         payload.name = project.name.trim();
     if (project.description !== undefined)
         payload.description = (project.description || "").trim();
-    if (project.logo !== undefined)
-        payload.logo = (project.logo || "").trim();
-    if (project.theme !== undefined)
-        payload.theme = (project.theme || "#f96321").trim();
-    if (project.startDate !== undefined)
-        payload.startDate = (project.startDate || "").trim();
-    if (project.endDate !== undefined)
-        payload.endDate = (project.endDate || "").trim();
-    if (project.status !== undefined)
-        payload.status = statusToApi(project.status);
-    if (project.adminId !== undefined)
-        payload.adminId = (project.adminId || "").trim();
     if (project.panelLinks !== undefined)
         payload.panelLinks = project.panelLinks ?? [];
-    if (project.userTypes !== undefined)
-        payload.userTypes = project.userTypes ?? [];
     return payload;
 }
 async function request(path, init) {
