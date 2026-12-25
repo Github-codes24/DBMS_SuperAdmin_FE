@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, AlertCircle, Lock, Mail, ShieldCheck, ArrowRight, Sun, Moon, } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { apiBaseUrl } from "../../api";
@@ -8,7 +8,6 @@ import { broadcastAuthLogin } from "../../store/crossTabAuth";
 import { authSessionChangeEvent } from "./authService";
 import { LoadingButton } from "../../components/ui/buttons";
 import { AlertMessage } from "../../components/notifications";
-import { useTheme } from "../../context";
 import homeImg from "../../assets/home.png";
 import logo from "../../assets/logo.png";
 import "./login.css";
@@ -33,7 +32,6 @@ function Login() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
-    const { effectiveMode, setMode, applyTheme, colorId, customColor } = useTheme();
     useEffect(() => {
         if (isAuthenticated) {
             navigate("/users", { replace: true });
@@ -49,11 +47,6 @@ function Login() {
     const [emailError, setEmailError] = useState("");
     const [passwordError, setPasswordError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    const handleToggleTheme = () => {
-        const nextMode = effectiveMode === "dark" ? "light" : "dark";
-        setMode(nextMode);
-        applyTheme({ mode: nextMode, colorId, customColor });
-    };
     const validateEmailFormat = (val) => {
         const trimmed = (val || "").trim();
         if (!trimmed) {
@@ -187,11 +180,6 @@ function Login() {
         }
     };
     return (<div className="login-page-root">
-      {/* Theme Mode Quick Switch */}
-      <button className="login-theme-toggle" type="button" aria-label={`Switch to ${effectiveMode === "dark" ? "light" : "dark"} mode`} title={`Switch to ${effectiveMode === "dark" ? "light" : "dark"} mode`} onClick={handleToggleTheme}>
-        {effectiveMode === "dark" ? <Sun size={18}/> : <Moon size={18}/>}
-      </button>
-
       {/* Decorative Wave Shape */}
       <div className="login-bg-shape">
         <svg viewBox="0 0 1440 900" fill="none" preserveAspectRatio="none">

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Trash2, HelpCircle } from 'lucide-react';
 import { Button } from '../ui/buttons/Button';
 import { SecondaryButton } from '../ui/buttons/SecondaryButton';
@@ -45,7 +46,7 @@ export function ConfirmationDialog({ isOpen, title, message, confirmText = 'Conf
             return 'danger';
         return 'primary';
     };
-    return (<div className="app-dialog-backdrop" onClick={() => {
+    return createPortal(<div className="app-dialog-backdrop" onClick={() => {
             if (!isLoading)
                 onCancel();
         }} role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
@@ -67,6 +68,6 @@ export function ConfirmationDialog({ isOpen, title, message, confirmText = 'Conf
           </Button>
         </div>
       </div>
-    </div>);
+    </div>, document.body);
 }
 export default ConfirmationDialog;
